@@ -2,7 +2,7 @@
 
 Native macOS menu bar visualizer for Antigravity quota (`agy usage --json`) and local CLI token counts.
 
-![Vista Instrument Panel](.100x/shots/pass-3-instrument.png)
+![Vista Instrument Panel](docs/screenshot.png)
 
 ## Prerequisites
 
