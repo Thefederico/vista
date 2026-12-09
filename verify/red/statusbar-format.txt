@@ -1,0 +1,61 @@
+Building for debugging...
+[Planning deferred tasks]
+[23 / 38]
+[24 / 39] VistaCore
+[33 / 97]
+[35 / 97]
+[38 / 97]
+[43 / 97]
+[44 / 97]
+[45 / 97]
+[48 / 97]
+[50 / 97]
+[52 / 97]
+[54 / 97]
+[57 / 97]
+[58 / 97]
+[59 / 97]
+[60 / 97]
+[67 / 97]
+[68 / 97]
+[72 / 97]
+[73 / 97]
+[75 / 97]
+[76 / 97]
+[77 / 97]
+[82 / 97] VistaCore
+[91 / 98] VistaTests-product
+[93 / 100] VistaTests-product
+[94 / 100] VistaCore
+[95 / 100] VistaCore
+/private/tmp/red/Sources/VistaCore/TranscriptScanner.swift:200:13: [1;33mwarning: [1;39mvariable 'sevenDayCounts' was never mutated; consider changing to 'let' constant[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated\VariableNeverMutated]8;;\]
+[0;36m198 |[0;0m 
+[0;36m199 |[0;0m         var todayCounts = TokenCounts()
+[0;36m200 |[0;0m         var sevenDayCounts = TokenCounts()
+    [0;36m|[0;0m             `- [1;33mwarning: [1;39mvariable 'sevenDayCounts' was never mutated; consider changing to 'let' constant[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated\VariableNeverMutated]8;;\]
+[0;36m201 |[0;0m         var allTimeCounts = TokenCounts()
+[0;36m202 |[0;0m 
+
+[#VariableNeverMutated]: <https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated>
+/private/tmp/red/Package.swift: VistaCore: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+/private/tmp/red/Package.swift: VistaTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/usr/lib' not found
+/private/tmp/red/Package.swift: VistaTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[98 / 100] VistaTests-product
+Build complete! (31,05 sec)
+FAIL  1.4M tokens
+FAIL  1.5M tokens
+PASS: testFormattingBasics
+FAIL  clamped to 1.0
+FAIL  100% clamped
+PASS: testParsePlantedUsage
+PASS: testParseMalformedUsageThrows
+FAIL  both mode
+FAIL  tokens only
+PASS: testStatusBarFormatterModes
+FAIL  7d total 4100
+FAIL  7d turns 2
+FAIL  today <= 7d
+PASS: testScannerPlantedCase
+PASS: testScannerEmptyControl
+PASS: testAgyLocatorMissing
+9 ASSERTION(S) FAILED

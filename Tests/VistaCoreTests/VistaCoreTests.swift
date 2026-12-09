@@ -9,7 +9,7 @@ struct VistaTestRunner {
 
     static func expect(_ condition: @autoclosure () -> Bool, _ message: String) {
         if !condition() {
-            print("FAIL: \(message)")
+            print("FAIL \(message)")
             failures += 1
         }
     }
