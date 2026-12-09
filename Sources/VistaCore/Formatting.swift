@@ -40,11 +40,15 @@ public enum VistaFormat {
     }
 
     public static func shortModelName(_ raw: String) -> String {
-        raw
+        var s = raw
             .replacingOccurrences(of: "gemini-4-", with: "G4 ")
             .replacingOccurrences(of: "claude-", with: "Claude ")
             .replacingOccurrences(of: "-medium", with: " Med")
             .replacingOccurrences(of: "-high", with: " High")
             .replacingOccurrences(of: "-low", with: " Low")
+        for word in ["hydrogen", "neon", "carbon", "argon", "opus", "sonnet", "haiku"] {
+            s = s.replacingOccurrences(of: word, with: word.capitalized)
+        }
+        return s
     }
 }

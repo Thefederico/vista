@@ -10,10 +10,10 @@ public enum MenuBarDisplayMode: String, CaseIterable, Codable, Sendable, Identif
 
     public var label: String {
         switch self {
-        case .quotaAndTokens: return "Quota + Tokens"
-        case .quotaOnly: return "Quota only"
-        case .tokensOnly: return "Tokens only"
-        case .iconOnly: return "Icon only"
+        case .quotaAndTokens: return "Both"
+        case .quotaOnly: return "Quota"
+        case .tokensOnly: return "Tokens"
+        case .iconOnly: return "Icon"
         }
     }
 }

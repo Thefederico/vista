@@ -16,6 +16,7 @@ struct RecentSessionsView: View {
                 Text("No local sessions found.")
                     .font(.system(size: 11))
                     .foregroundStyle(palette.mute)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 ForEach(sessions.prefix(4)) { session in
                     HStack(spacing: 8) {

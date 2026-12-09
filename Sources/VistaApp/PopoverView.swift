@@ -349,20 +349,43 @@ struct PopoverView: View {
             settingPicker("THEME", selection: $prefs.theme)
             settingPicker("REFRESH", selection: $prefs.refreshInterval)
 
-            VStack(alignment: .leading, spacing: 6) {
-                Toggle("Show cache-read tokens", isOn: $prefs.showCacheSeparately)
-                Toggle("Show 7-day daily chart", isOn: $prefs.showDailyChart)
-                Toggle("Show recent sessions", isOn: $prefs.showRecentSessions)
-                Toggle("Low-quota warning badge (<20%)", isOn: $prefs.showLowQuotaBadge)
+            VStack(alignment: .leading, spacing: 8) {
+                instrumentToggle("Show cache-read tokens", isOn: $prefs.showCacheSeparately)
+                instrumentToggle("Show 7-day daily chart", isOn: $prefs.showDailyChart)
+                instrumentToggle("Show recent sessions", isOn: $prefs.showRecentSessions)
+                instrumentToggle("Low-quota warning badge (<20%)", isOn: $prefs.showLowQuotaBadge)
             }
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .font(.system(size: 11))
-            .foregroundStyle(palette.ink)
             .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
         }
+    }
+
+    private func instrumentToggle(_ label: String, isOn: Binding<Bool>) -> some View {
+        Button(action: { isOn.wrappedValue.toggle() }) {
+            HStack {
+                Text(label)
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.ink)
+                Spacer()
+                ZStack(alignment: isOn.wrappedValue ? .trailing : .leading) {
+                    RoundedRectangle(cornerRadius: 9)
+                        .fill(isOn.wrappedValue ? palette.signal.opacity(0.28) : palette.inset)
+                        .frame(width: 34, height: 18)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 9)
+                                .stroke(isOn.wrappedValue ? palette.signal.opacity(0.7) : palette.border, lineWidth: 1)
+                        )
+                    Circle()
+                        .fill(isOn.wrappedValue ? palette.signal : palette.mute)
+                        .frame(width: 12, height: 12)
+                        .padding(.horizontal, 3)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func settingPicker<T: CaseIterable & Hashable & Identifiable>(_ title: String, selection: Binding<T>) -> some View where T.AllCases: RandomAccessCollection {

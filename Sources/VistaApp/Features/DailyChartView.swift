@@ -28,33 +28,40 @@ struct DailyChartView: View {
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(palette.accent)
                 } else {
-                    Text("PEAK \(VistaFormat.compactTokens(maxTokens))")
+                    Text(points.isEmpty ? "NO DATA" : "PEAK \(VistaFormat.compactTokens(maxTokens))")
                         .font(.system(size: 9, weight: .medium, design: .monospaced))
                         .foregroundStyle(palette.mute)
                 }
             }
 
-            HStack(alignment: .bottom, spacing: 6) {
-                ForEach(points) { pt in
-                    let ratio = Double(pt.counts.total) / Double(maxTokens)
-                    let isHovered = uiState.hoveredDay == pt.dayStart
-                    VStack(spacing: 4) {
-                        ZStack(alignment: .bottom) {
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(palette.inset)
-                                .frame(height: 38)
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(isHovered ? palette.accent : palette.signal.opacity(0.85))
-                                .frame(height: pt.counts.total > 0 ? max(3, 38 * ratio) : 2)
+            if points.isEmpty {
+                Text("No 7-day token activity recorded.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.mute)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(alignment: .bottom, spacing: 6) {
+                    ForEach(points) { pt in
+                        let ratio = Double(pt.counts.total) / Double(maxTokens)
+                        let isHovered = uiState.hoveredDay == pt.dayStart
+                        VStack(spacing: 4) {
+                            ZStack(alignment: .bottom) {
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(palette.inset)
+                                    .frame(height: 38)
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(isHovered ? palette.accent : palette.signal.opacity(0.85))
+                                    .frame(height: pt.counts.total > 0 ? max(3, 38 * ratio) : 2)
+                            }
+                            Text(String(pt.label.prefix(2)).uppercased())
+                                .font(.system(size: 8, weight: .medium, design: .monospaced))
+                                .foregroundStyle(isHovered ? palette.ink : palette.mute)
                         }
-                        Text(String(pt.label.prefix(2)).uppercased())
-                            .font(.system(size: 8, weight: .medium, design: .monospaced))
-                            .foregroundStyle(isHovered ? palette.ink : palette.mute)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                    .onHover { inside in
-                        uiState.hoveredDay = inside ? pt.dayStart : nil
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                        .onHover { inside in
+                            uiState.hoveredDay = inside ? pt.dayStart : nil
+                        }
                     }
                 }
             }
