@@ -40,6 +40,8 @@ struct VistaTestRunner {
         expect(VistaFormat.compactTokens(1_500_000) == "1.5M", "1.5M tokens")
         expect(VistaFormat.compactTokens(2_340_000_000) == "2.34B", "2.34B tokens")
         expect(VistaFormat.shortModelName("gemini-4-hydrogen-medium") == "G4 Hydrogen Med", "model name")
+        expect(VistaFormat.shortModelName("gemini-3.8-flash-high") == "G3.8 Flash High", "flash model name")
+        expect(VistaFormat.shortModelName("gemini-4-hydrogen-tiered-xhigh") == "G4 Hydrogen Tiered xHigh", "tiered xhigh model name")
 
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         expect(VistaFormat.countdown(until: nil, now: now) == "—", "nil countdown")

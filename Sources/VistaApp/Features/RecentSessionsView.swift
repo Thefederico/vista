@@ -3,6 +3,7 @@ import VistaCore
 
 struct RecentSessionsView: View {
     let sessions: [SessionTokenUsage]
+    let includeCache: Bool
     let palette: VistaPalette
 
     var body: some View {
@@ -33,7 +34,8 @@ struct RecentSessionsView: View {
                             }
                         }
                         Spacer()
-                        Text(VistaFormat.compactTokens(session.counts.total))
+                        let tok = includeCache ? session.counts.total : session.counts.nonCachedTotal
+                        Text(VistaFormat.compactTokens(tok))
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
                             .foregroundStyle(palette.accent)
                     }

@@ -212,6 +212,13 @@ public actor QuotaService {
                 process.executableURL = URL(fileURLWithPath: executable)
                 process.arguments = arguments
 
+                var env = ProcessInfo.processInfo.environment
+                let home = FileManager.default.homeDirectoryForCurrentUser.path
+                let extraPaths = "\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin"
+                let existingPath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
+                env["PATH"] = "\(extraPaths):\(existingPath)"
+                process.environment = env
+
                 let stdoutPipe = Pipe()
                 let stderrPipe = Pipe()
                 process.standardOutput = stdoutPipe

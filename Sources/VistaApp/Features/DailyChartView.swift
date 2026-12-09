@@ -7,12 +7,17 @@ final class DailyChartUIState: ObservableObject {
 
 struct DailyChartView: View {
     let points: [DailyTokenPoint]
+    let includeCache: Bool
     let palette: VistaPalette
 
     @StateObject private var uiState = DailyChartUIState()
 
+    private func value(for counts: TokenCounts) -> Int64 {
+        includeCache ? counts.total : counts.nonCachedTotal
+    }
+
     private var maxTokens: Int64 {
-        max(1, points.map(\.counts.total).max() ?? 1)
+        max(1, points.map { value(for: $0.counts) }.max() ?? 1)
     }
 
     var body: some View {
@@ -24,7 +29,7 @@ struct DailyChartView: View {
                     .foregroundStyle(palette.mute)
                 Spacer()
                 if let hovered = uiState.hoveredDay, let pt = points.first(where: { $0.dayStart == hovered }) {
-                    Text("\(pt.label): \(VistaFormat.compactTokens(pt.counts.total))")
+                    Text("\(pt.label): \(VistaFormat.compactTokens(value(for: pt.counts)))")
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(palette.accent)
                 } else {
@@ -42,7 +47,8 @@ struct DailyChartView: View {
             } else {
                 HStack(alignment: .bottom, spacing: 6) {
                     ForEach(points) { pt in
-                        let ratio = Double(pt.counts.total) / Double(maxTokens)
+                        let v = value(for: pt.counts)
+                        let ratio = Double(v) / Double(maxTokens)
                         let isHovered = uiState.hoveredDay == pt.dayStart
                         VStack(spacing: 4) {
                             ZStack(alignment: .bottom) {
@@ -51,7 +57,7 @@ struct DailyChartView: View {
                                     .frame(height: 38)
                                 RoundedRectangle(cornerRadius: 2)
                                     .fill(isHovered ? palette.accent : palette.signal.opacity(0.85))
-                                    .frame(height: pt.counts.total > 0 ? max(3, 38 * ratio) : 2)
+                                    .frame(height: v > 0 ? max(3, 38 * ratio) : 2)
                             }
                             Text(String(pt.label.prefix(2)).uppercased())
                                 .font(.system(size: 8, weight: .medium, design: .monospaced))
@@ -60,7 +66,11 @@ struct DailyChartView: View {
                         .frame(maxWidth: .infinity)
                         .contentShape(Rectangle())
                         .onHover { inside in
-                            uiState.hoveredDay = inside ? pt.dayStart : nil
+                            if inside {
+                                uiState.hoveredDay = pt.dayStart
+                            } else if uiState.hoveredDay == pt.dayStart {
+                                uiState.hoveredDay = nil
+                            }
                         }
                     }
                 }

@@ -41,12 +41,28 @@ public enum VistaFormat {
 
     public static func shortModelName(_ raw: String) -> String {
         var s = raw
-            .replacingOccurrences(of: "gemini-4-", with: "G4 ")
-            .replacingOccurrences(of: "claude-", with: "Claude ")
+        if s.hasPrefix("gemini-") {
+            let parts = s.dropFirst("gemini-".count).split(separator: "-")
+            if let ver = parts.first {
+                let rest = parts.dropFirst().map { part -> String in
+                    switch part {
+                    case "medium": return "Med"
+                    case "high": return "High"
+                    case "low": return "Low"
+                    case "xhigh": return "xHigh"
+                    case "tiered": return "Tiered"
+                    default: return part.capitalized
+                    }
+                }
+                return (["G\(ver)"] + rest).joined(separator: " ")
+            }
+        }
+        s = s.replacingOccurrences(of: "claude-", with: "Claude ")
+            .replacingOccurrences(of: "-xhigh", with: " xHigh")
             .replacingOccurrences(of: "-medium", with: " Med")
             .replacingOccurrences(of: "-high", with: " High")
             .replacingOccurrences(of: "-low", with: " Low")
-        for word in ["hydrogen", "neon", "carbon", "argon", "opus", "sonnet", "haiku"] {
+        for word in ["opus", "sonnet", "haiku"] {
             s = s.replacingOccurrences(of: word, with: word.capitalized)
         }
         return s

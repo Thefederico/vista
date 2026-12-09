@@ -6,7 +6,7 @@ enum LowQuotaBadge {
 
     static func shouldShowWarning(snapshot: QuotaSnapshot?, enabled: Bool) -> Bool {
         guard enabled, let lowest = snapshot?.lowestFraction else { return false }
-        return lowest < warningThreshold
+        return Int((lowest * 100.0).rounded()) < 20
     }
 
     static func renderStatusIcon(fraction: Double, showWarningDot: Bool) -> NSImage {

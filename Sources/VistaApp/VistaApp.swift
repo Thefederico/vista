@@ -104,7 +104,7 @@ struct VistaMain {
             )
         }
 
-        let view = PopoverView(store: store, prefs: prefs, initialSettingsOpen: isSettings)
+        let view = PopoverView(store: store, prefs: prefs, initialSettingsOpen: isSettings, enableScroll: false)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2.0
         if let nsImage = renderer.nsImage,
@@ -155,6 +155,7 @@ struct VistaMain {
         .padding(14)
         .frame(width: 376)
         .background(Color(red: 0.043, green: 0.071, blue: 0.125))
+        .preferredColorScheme(.dark)
 
         let renderer = ImageRenderer(content: strip)
         renderer.scale = 2.0
@@ -254,6 +255,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(sender)
         } else {
+            let now = Date()
+            let sameDay = Calendar.current.isDate(store.tokens.scannedAt, inSameDayAs: now)
+            if !sameDay || now.timeIntervalSince(store.tokens.scannedAt) > 30 {
+                store.refreshTokensOnly()
+            }
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
         }
@@ -274,14 +280,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateStatusButton() {
         guard let button = statusItem?.button else { return }
         let bucket = StatusBarFormatter.selectPrimaryBucket(from: store.quota, target: prefs.quotaTarget)
+        let todayCount = prefs.showCacheSeparately ? store.tokens.today.total : store.tokens.today.nonCachedTotal
         button.title = StatusBarFormatter.statusTitle(
             mode: prefs.displayMode,
             bucket: bucket,
-            todayTokens: store.tokens.today.total
+            todayTokens: todayCount
         )
         let showBadge = LowQuotaBadge.shouldShowWarning(snapshot: store.quota, enabled: prefs.showLowQuotaBadge)
         button.image = LowQuotaBadge.renderStatusIcon(
-            fraction: bucket?.clampedFraction ?? 1.0,
+            fraction: bucket?.clampedFraction ?? 0.0,
             showWarningDot: showBadge
         )
         button.imagePosition = prefs.displayMode == .iconOnly ? .imageOnly : .imageLeading
@@ -298,6 +305,16 @@ final class VistaStore: ObservableObject {
     private let quotaService = QuotaService()
     private let scanner = TranscriptScanner()
     var onUpdate: (() -> Void)?
+
+    func refreshTokensOnly() {
+        Task.detached(priority: .userInitiated) { [scanner] in
+            let scanned = scanner.scan()
+            await MainActor.run {
+                self.tokens = scanned
+                self.onUpdate?()
+            }
+        }
+    }
 
     func refreshAll() {
         guard !isRefreshing else { return }

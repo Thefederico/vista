@@ -215,6 +215,7 @@ public final class TranscriptScanner: @unchecked Sendable {
         var scannedFiles = 0
         var totalMalformed = 0
 
+        var activePaths = Set<String>()
         for dirURL in entries {
             let convId = dirURL.lastPathComponent
             let transcriptURL = dirURL
@@ -228,6 +229,7 @@ public final class TranscriptScanner: @unchecked Sendable {
                 continue
             }
 
+            activePaths.insert(transcriptURL.path)
             scannedFiles += 1
             let parsed = parseTranscriptCached(url: transcriptURL, modDate: modDate, fileSize: fileSize)
             totalMalformed += parsed.malformedCount
@@ -287,6 +289,10 @@ public final class TranscriptScanner: @unchecked Sendable {
                 counts: dailyBuckets[day] ?? TokenCounts()
             )
         }
+
+        lock.lock()
+        cache = cache.filter { activePaths.contains($0.key) }
+        lock.unlock()
 
         let durationMs = (CFAbsoluteTimeGetCurrent() - startTime) * 1000.0
 
@@ -456,7 +462,11 @@ public final class TranscriptScanner: @unchecked Sendable {
         guard FileManager.default.fileExists(atPath: dbURL.path) else { return [:] }
         var db: OpaquePointer?
         // Open strictly read-only with immutable=1 fallback so we never lock or touch Antigravity's WAL DB.
-        let uri = "file:\(dbURL.path)?mode=ro&immutable=1"
+        let encodedPath = dbURL.path
+            .replacingOccurrences(of: "%", with: "%25")
+            .replacingOccurrences(of: "?", with: "%3F")
+            .replacingOccurrences(of: "#", with: "%23")
+        let uri = "file:\(encodedPath)?mode=ro&immutable=1"
         if sqlite3_open_v2(uri, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) != SQLITE_OK {
             if db != nil { sqlite3_close(db) }
             return [:]

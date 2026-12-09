@@ -18,6 +18,8 @@ struct PopoverView: View {
     @ObservedObject var prefs: VistaPreferences
     @StateObject private var uiState: PopoverUIState
 
+    private let enableScroll: Bool
+
     private var palette: VistaPalette {
         VistaPalette.forTheme(prefs.theme)
     }
@@ -35,6 +37,13 @@ struct PopoverView: View {
 
                 if uiState.showingSettings {
                     settingsView
+                } else if enableScroll {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            dashboardView
+                        }
+                    }
+                    .frame(maxHeight: 620)
                 } else {
                     dashboardView
                 }
@@ -53,9 +62,10 @@ struct PopoverView: View {
     }
 
     @MainActor
-    init(store: VistaStore, prefs: VistaPreferences, initialSettingsOpen: Bool = false) {
+    init(store: VistaStore, prefs: VistaPreferences, initialSettingsOpen: Bool = false, enableScroll: Bool = true) {
         self.store = store
         self.prefs = prefs
+        self.enableScroll = enableScroll
         _uiState = StateObject(wrappedValue: PopoverUIState(initialSettingsOpen: initialSettingsOpen))
     }
 
@@ -125,12 +135,15 @@ struct PopoverView: View {
     @ViewBuilder
     private var dashboardView: some View {
         if let err = store.quotaError {
+            let bannerTitle = store.quota == nil
+                ? "Quota unavailable"
+                : "Quota refresh failed · cached \(formattedTime(store.quota?.fetchedAt))"
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.danger)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Quota unavailable")
+                    Text(bannerTitle)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(palette.ink)
                     Text(err)
@@ -146,8 +159,12 @@ struct PopoverView: View {
         }
 
         if let quota = store.quota {
-            ForEach(quota.groups) { group in
-                quotaGroupCard(group)
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(quota.groups) { group in
+                        quotaGroupCard(group, now: context.date)
+                    }
+                }
             }
         } else if store.quotaError == nil {
             HStack(spacing: 8) {
@@ -165,15 +182,23 @@ struct PopoverView: View {
         tokensCard
 
         if prefs.showDailyChart {
-            DailyChartView(points: store.tokens.daily7Days, palette: palette)
+            DailyChartView(points: store.tokens.daily7Days, includeCache: prefs.showCacheSeparately, palette: palette)
         }
 
         if prefs.showRecentSessions {
-            RecentSessionsView(sessions: store.tokens.recentSessions, palette: palette)
+            RecentSessionsView(sessions: store.tokens.recentSessions, includeCache: prefs.showCacheSeparately, palette: palette)
         }
     }
 
-    private func quotaGroupCard(_ group: QuotaGroup) -> some View {
+    private func formattedTime(_ date: Date?) -> String {
+        guard let date else { return "—" }
+        let fmt = DateFormatter()
+        fmt.timeStyle = .short
+        fmt.dateStyle = .none
+        return fmt.string(from: date)
+    }
+
+    private func quotaGroupCard(_ group: QuotaGroup, now: Date) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(group.name.uppercased())
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
@@ -204,7 +229,7 @@ struct PopoverView: View {
                         .foregroundStyle(palette.ink)
                         .frame(width: 40, alignment: .trailing)
 
-                    Text(VistaFormat.countdown(until: bucket.resetTime))
+                    Text(VistaFormat.countdown(until: bucket.resetTime, now: now))
                         .font(.system(size: 10, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(palette.mute)
@@ -279,11 +304,12 @@ struct PopoverView: View {
                 .background(palette.inset, in: RoundedRectangle(cornerRadius: 4))
             }
 
+            let heroTotal = prefs.showCacheSeparately ? activeTokenCounts.total : activeTokenCounts.nonCachedTotal
             HStack(alignment: .firstTextBaseline) {
-                Text(VistaFormat.compactTokens(activeTokenCounts.total))
+                Text(VistaFormat.compactTokens(heroTotal))
                     .font(.system(size: 22, weight: .bold, design: .monospaced))
                     .foregroundStyle(palette.ink)
-                    .help("Exact: \(VistaFormat.exactTokens(activeTokenCounts.total)) tokens")
+                    .help("Exact: \(VistaFormat.exactTokens(heroTotal)) tokens")
                 Text("(\(activeTokenCounts.turns) turns)")
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(palette.mute)
@@ -304,8 +330,9 @@ struct PopoverView: View {
             if !activeModels.isEmpty {
                 Divider().overlay(palette.border)
                 VStack(alignment: .leading, spacing: 4) {
-                    let topTotal = max(1, activeModels.first?.counts.total ?? 1)
+                    let topTotal = max(1, activeModels.map { prefs.showCacheSeparately ? $0.counts.total : $0.counts.nonCachedTotal }.max() ?? 1)
                     ForEach(activeModels.prefix(3)) { item in
+                        let itemVal = prefs.showCacheSeparately ? item.counts.total : item.counts.nonCachedTotal
                         HStack(spacing: 6) {
                             Text(VistaFormat.shortModelName(item.model))
                                 .font(.system(size: 10, design: .monospaced))
@@ -317,11 +344,11 @@ struct PopoverView: View {
                                     RoundedRectangle(cornerRadius: 2).fill(palette.inset)
                                     RoundedRectangle(cornerRadius: 2)
                                         .fill(palette.accent.opacity(0.85))
-                                        .frame(width: max(3, geo.size.width * (Double(item.counts.total) / Double(topTotal))))
+                                        .frame(width: max(3, geo.size.width * (Double(itemVal) / Double(topTotal))))
                                 }
                             }
                             .frame(width: 68, height: 5)
-                            Text(VistaFormat.compactTokens(item.counts.total))
+                            Text(VistaFormat.compactTokens(itemVal))
                                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(palette.mute)
                                 .frame(width: 44, alignment: .trailing)
@@ -357,7 +384,7 @@ struct PopoverView: View {
             settingPicker("REFRESH", selection: $prefs.refreshInterval)
 
             VStack(alignment: .leading, spacing: 8) {
-                instrumentToggle("Show cache-read tokens", isOn: $prefs.showCacheSeparately)
+                instrumentToggle("Include cache-read tokens", isOn: $prefs.showCacheSeparately)
                 instrumentToggle("Show 7-day daily chart", isOn: $prefs.showDailyChart)
                 instrumentToggle("Show recent sessions", isOn: $prefs.showRecentSessions)
                 instrumentToggle("Low-quota warning badge (<20%)", isOn: $prefs.showLowQuotaBadge)
@@ -437,7 +464,8 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 if !uiState.showingSettings {
-                    Text("\(store.tokens.scannedFiles) sessions · \(String(format: "%.0f", store.tokens.scanDurationMs))ms")
+                    let updatedStr = store.quota.map { " · \(formattedTime($0.fetchedAt))" } ?? ""
+                    Text("\(store.tokens.scannedFiles) sessions · \(String(format: "%.0f", store.tokens.scanDurationMs))ms\(updatedStr)")
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(palette.mute)
                 } else {
