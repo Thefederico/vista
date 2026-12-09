@@ -1,0 +1,26 @@
+Building for debugging...
+[1 / 7]
+[2 / 8] VistaCore
+[13 / 19] VistaCore
+[18 / 23] VistaCore
+[20 / 25] VistaTests-product
+/private/tmp/vista-red.z0hReR/Package.swift: VistaCore: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[23 / 26] VistaTests-product
+/private/tmp/vista-red.z0hReR/Package.swift: VistaTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/usr/lib' not found
+/private/tmp/vista-red.z0hReR/Package.swift: VistaTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[25 / 26] VistaTests-product
+Build complete! (1,71 sec)
+PASS: testFormattingBasics
+PASS: testParsePlantedUsage
+PASS: testParseMalformedUsageThrows
+PASS: testStatusBarFormatterModes
+PASS: testScannerPlantedCase
+PASS: testScannerEmptyControl
+PASS: testAgyLocatorMissing
+PASS: testHistoryStoreDeduplicationAndRetention
+PASS: testOpenCodeProviderPlantedAndMissing
+FAIL ClaudeCode isAlpha is true
+PASS: testClaudeCodeProviderAlphaPlantedAndMalformed
+PASS: testProviderScopeMetadata
+PASS: testHistoryStoreCombinedAndExporter
+1 ASSERTION(S) FAILED

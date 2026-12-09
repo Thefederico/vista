@@ -1,0 +1,45 @@
+Building for debugging...
+[Planning deferred tasks]
+[23 / 38]
+[24 / 39] VistaCore
+[35 / 103]
+[43 / 103]
+[45 / 103]
+[49 / 103]
+[52 / 103]
+[57 / 103]
+[58 / 103]
+[59 / 103]
+[60 / 103]
+[67 / 103]
+[68 / 103]
+[72 / 103]
+[73 / 103]
+[75 / 103]
+[77 / 103]
+[87 / 103] VistaCore
+[89 / 103] VistaCore
+[97 / 104] VistaCore
+/private/tmp/vista-red.z0hReR/Package.swift: VistaCore: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[99 / 104] VistaTests-product
+[102 / 106] VistaTests-product
+/private/tmp/vista-red.z0hReR/Package.swift: VistaTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/usr/lib' not found
+/private/tmp/vista-red.z0hReR/Package.swift: VistaTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[104 / 106] VistaTests-product
+Build complete! (17,37 sec)
+PASS: testFormattingBasics
+PASS: testParsePlantedUsage
+PASS: testParseMalformedUsageThrows
+PASS: testStatusBarFormatterModes
+PASS: testScannerPlantedCase
+PASS: testScannerEmptyControl
+PASS: testAgyLocatorMissing
+FAIL no double count and retained after empty sync (today=1550)
+FAIL retained 7d=1550
+FAIL retained allTime=1550
+PASS: testHistoryStoreDeduplicationAndRetention
+PASS: testOpenCodeProviderPlantedAndMissing
+PASS: testClaudeCodeProviderAlphaPlantedAndMalformed
+PASS: testProviderScopeMetadata
+PASS: testHistoryStoreCombinedAndExporter
+3 ASSERTION(S) FAILED

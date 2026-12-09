@@ -1,0 +1,44 @@
+Building for debugging...
+[Planning deferred tasks]
+[1 / 7]
+[2 / 8] VistaCore
+[13 / 72]
+[21 / 72]
+[23 / 72]
+[27 / 72]
+[30 / 72]
+[35 / 72]
+[36 / 72]
+[37 / 72]
+[38 / 72]
+[45 / 72]
+[46 / 72]
+[50 / 72]
+[51 / 72]
+[53 / 72]
+[55 / 72]
+[66 / 72] VistaCore
+[71 / 76] VistaCore
+[74 / 78] VistaCore
+/private/tmp/vista-red.z0hReR/Package.swift: VistaCore: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[76 / 79] VistaTests-product
+/private/tmp/vista-red.z0hReR/Package.swift: VistaTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/usr/lib' not found
+/private/tmp/vista-red.z0hReR/Package.swift: VistaTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[78 / 79] VistaTests-product
+Build complete! (14,63 sec)
+PASS: testFormattingBasics
+PASS: testParsePlantedUsage
+PASS: testParseMalformedUsageThrows
+PASS: testStatusBarFormatterModes
+PASS: testScannerPlantedCase
+PASS: testScannerEmptyControl
+PASS: testAgyLocatorMissing
+PASS: testHistoryStoreDeduplicationAndRetention
+FAIL opencode today=1200 (700 msg + 500 session_v2)
+FAIL opencode reasoning mapped to thinking=70
+FAIL opencode allTime=2400
+PASS: testOpenCodeProviderPlantedAndMissing
+PASS: testClaudeCodeProviderAlphaPlantedAndMalformed
+PASS: testProviderScopeMetadata
+PASS: testHistoryStoreCombinedAndExporter
+3 ASSERTION(S) FAILED

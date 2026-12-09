@@ -23,3 +23,16 @@ ts	id	event	commit	hash	note	result
 2026-12-09T05:08:38Z	statusbar-format	sync	cd6f302	a5f069a6f0d8d075	Extended shortModelName for gemini-3.8 and xhigh/tiered tags; verified all tests pass	holds
 2026-12-09T05:17:39Z	statusbar-format	run	efd97b8	302fde5044935232	exit 0, 1.8 s	holds
 2026-12-09T05:17:41Z	statusbar-format	sync	efd97b8	302fde5044935232	Normalized non-Gemini hyphens in shortModelName; all tests pass	holds
+2026-12-09T16:42:10Z	waived-sources-vistaapp-features-quotahistoryview-swift	waive	6e1f81c		SwiftUI presentation glue	waived
+2026-12-09T16:42:10Z	waived-sources-vistaapp-features-providerbreakdownview-swift	waive	6e1f81c		SwiftUI presentation glue	waived
+2026-12-09T16:42:11Z	statusbar-format	run	6e1f81c	a2a7f864ebb2f9d9	exit 0, 16.4 s	holds
+2026-12-09T16:42:27Z	statusbar-format	sync	6e1f81c	a2a7f864ebb2f9d9	Added ProviderScope and UI toggles; StatusBarFormatter unchanged	holds
+2026-12-09T16:42:50Z	history-dedup-retention	add	6e1f81c	a1fb033f84b56e78	HistoryStore.syncTokenSummary never double-counts repeated syncs and retains persisted history when source files are removed	unchecked
+2026-12-09T16:42:50Z	opencode-readonly	add	6e1f81c	d52acb2999027a85	OpenCodeProvider opens opencode.db read-only, parses message/session_v2 tokens, and returns empty on missing DB	unchecked
+2026-12-09T16:42:50Z	claude-alpha-contract	add	6e1f81c	986fb43c58df4ded	ClaudeCodeProvider stays Alpha with supportsQuota false, skips malformed JSONL, and ProviderRegistry aggregates without crashing	unchecked
+2026-12-09T16:43:22Z	history-dedup-retention	run	6e1f81c	a1fb033f84b56e78	exit 0, 16.5 s	holds
+2026-12-09T16:43:38Z	opencode-readonly	run	6e1f81c	d52acb2999027a85	exit 0, 0.7 s	holds
+2026-12-09T16:43:39Z	claude-alpha-contract	run	6e1f81c	986fb43c58df4ded	exit 0, 16.4 s	holds
+2026-12-09T16:45:36Z	history-dedup-retention	run	6e1f81c	a1fb033f84b56e78	exit 0, 1.1 s	holds
+2026-12-09T16:45:37Z	opencode-readonly	run	6e1f81c	d52acb2999027a85	exit 0, 15.4 s	holds
+2026-12-09T16:45:52Z	claude-alpha-contract	run	6e1f81c	986fb43c58df4ded	exit 0, 15.2 s	holds
