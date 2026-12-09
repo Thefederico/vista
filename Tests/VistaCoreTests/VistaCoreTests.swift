@@ -22,9 +22,13 @@ struct VistaTestRunner {
         testScannerPlantedCase()
         testScannerEmptyControl()
         testAgyLocatorMissing()
+        testHistoryStoreDeduplicationAndRetention()
+        testOpenCodeProviderPlantedAndMissing()
+        testClaudeCodeProviderAlphaPlantedAndMalformed()
+        testProviderScopeMetadata()
 
         if failures == 0 {
-            print("ALL 7 TEST SUITES PASSED (0 failures)")
+            print("ALL 11 TEST SUITES PASSED (0 failures)")
             exit(0)
         } else {
             print("\(failures) ASSERTION(S) FAILED")
@@ -226,5 +230,194 @@ struct VistaTestRunner {
         let resolved = AgyLocator.resolveAgyPath(environmentPATH: "/nonexistent/bin", homeDirectory: emptyHome)
         expect(resolved == nil, "missing agy returns nil")
         print("PASS: testAgyLocatorMissing")
+    }
+
+    static func testHistoryStoreDeduplicationAndRetention() {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("vista-hist-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: dir) }
+        let dbURL = dir.appendingPathComponent("vista-history.db")
+
+        do {
+            let store = try HistoryStore(databaseURL: dbURL)
+            let cal = Calendar.current
+            let now = Date()
+            let startToday = cal.startOfDay(for: now)
+
+            let counts = TokenCounts(input: 1000, cacheRead: 200, output: 300, thinking: 50, turns: 2)
+            let summary = TokenSummary(
+                today: counts,
+                last7Days: counts,
+                allTime: counts,
+                byModelToday: [ModelTokenUsage(model: "gemini-4-hydrogen", counts: counts)],
+                byModel7Days: [ModelTokenUsage(model: "gemini-4-hydrogen", counts: counts)],
+                byModelAllTime: [ModelTokenUsage(model: "gemini-4-hydrogen", counts: counts)],
+                daily7Days: [DailyTokenPoint(dayStart: startToday, label: "Today", counts: counts)],
+                recentSessions: [SessionTokenUsage(conversationId: "s-1", title: "Session 1", lastModified: now, counts: counts, primaryModel: "gemini-4-hydrogen")],
+                scannedFiles: 1,
+                skippedMalformedLines: 0,
+                scanDurationMs: 1.0,
+                scannedAt: now
+            )
+
+            // Sync twice — must NOT double-count
+            try store.syncTokenSummary(summary, providerId: ProviderID.antigravity.rawValue, now: now)
+            try store.syncTokenSummary(summary, providerId: ProviderID.antigravity.rawValue, now: now)
+
+            // Sync an empty summary (simulating deleted source files) — history must persist!
+            try store.syncTokenSummary(.empty, providerId: ProviderID.antigravity.rawValue, now: now)
+
+            let loaded = try store.loadTokenSummary(providerId: ProviderID.antigravity.rawValue, now: now)
+            expect(loaded.today.total == 1550, "no double count and retained after empty sync (today=1550)")
+            expect(loaded.last7Days.total == 1550, "retained 7d=1550")
+            expect(loaded.allTime.total == 1550, "retained allTime=1550")
+            expect(loaded.today.total <= loaded.last7Days.total, "today <= last7Days")
+            expect(loaded.last7Days.total <= loaded.allTime.total, "last7Days <= allTime")
+            expect(loaded.recentSessions.first?.conversationId == "s-1", "session persisted")
+
+            // Quota snapshot recording & retrieval
+            let snap1 = QuotaSnapshot(groups: [
+                QuotaGroup(name: "Gemini Models", buckets: [
+                    QuotaBucket(id: "gemini-5h", name: "Five Hour Limit", window: "5h", remainingFraction: 0.85, resetTime: now.addingTimeInterval(3600))
+                ])
+            ], fetchedAt: now.addingTimeInterval(-60))
+            let snap2 = QuotaSnapshot(groups: [
+                QuotaGroup(name: "Gemini Models", buckets: [
+                    QuotaBucket(id: "gemini-5h", name: "Five Hour Limit", window: "5h", remainingFraction: 0.72, resetTime: now.addingTimeInterval(3540))
+                ])
+            ], fetchedAt: now)
+            try store.recordQuotaSnapshot(snap1, providerId: ProviderID.antigravity.rawValue)
+            try store.recordQuotaSnapshot(snap2, providerId: ProviderID.antigravity.rawValue)
+
+            let latest = try store.loadLatestQuotaSnapshot(providerId: ProviderID.antigravity.rawValue)
+            expect(latest?.primaryBucket?.remainingPercent == 72, "latest quota snapshot is 72%")
+            let history = try store.loadQuotaHistory(providerId: ProviderID.antigravity.rawValue, limit: 10)
+            expect(history.count == 2, "2 quota history points recorded")
+        } catch {
+            expect(false, "unexpected error: \(error)")
+        }
+        print("PASS: testHistoryStoreDeduplicationAndRetention")
+    }
+
+    static func testOpenCodeProviderPlantedAndMissing() {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("vista-oc-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: dir) }
+
+        // Control: missing DB
+        let missingURL = dir.appendingPathComponent("missing.db")
+        let missingProvider = OpenCodeProvider(databaseURL: missingURL)
+        expect(!missingProvider.capabilities.supportsQuota, "OpenCode supportsQuota is false")
+        expect(!missingProvider.capabilities.isAlpha, "OpenCode isAlpha is false")
+        if case .success(let emptySum) = missingProvider.scanTokens(now: Date()) {
+            expect(emptySum.allTime.total == 0, "missing DB returns 0 tokens")
+        } else {
+            expect(false, "missing DB should succeed with empty summary")
+        }
+
+        // Planted SQLite DB
+        do {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let dbURL = dir.appendingPathComponent("opencode.db")
+            var db: OpaquePointer?
+            expect(sqlite3_open(dbURL.path, &db) == SQLITE_OK, "open temp opencode.db")
+            defer { if let db { sqlite3_close(db) } }
+
+            let createSQL = """
+            CREATE TABLE session (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                model TEXT,
+                tokens_input INTEGER DEFAULT 0,
+                tokens_output INTEGER DEFAULT 0,
+                tokens_reasoning INTEGER DEFAULT 0,
+                tokens_cache_read INTEGER DEFAULT 0,
+                time_updated INTEGER NOT NULL
+            );
+            CREATE TABLE message (
+                id TEXT PRIMARY KEY,
+                session_id TEXT NOT NULL,
+                time_created INTEGER NOT NULL,
+                data TEXT NOT NULL
+            );
+            """
+            expect(sqlite3_exec(db, createSQL, nil, nil, nil) == SQLITE_OK, "create opencode tables")
+
+            let now = Date()
+            let nowMs = Int64(now.timeIntervalSince1970 * 1000)
+            let oldMs = Int64(now.addingTimeInterval(-10 * 86400).timeIntervalSince1970 * 1000)
+            let msg1 = #"{"role":"assistant","modelID":"qwen3.5_9b","tokens":{"input":400,"output":150,"reasoning":50,"cache":{"read":100,"write":0}},"time":{"created":\#(nowMs)}}"#
+            let msg2 = #"{"role":"assistant","modelID":"qwen3.5_9b","tokens":{"input":1000,"output":200,"reasoning":0,"cache":{"read":0,"write":0}},"time":{"created":\#(oldMs)}}"#
+
+            let insertSQL = """
+            INSERT INTO session (id, title, model, time_updated) VALUES ('oc-s1', 'OpenCode Audit', 'qwen3.5_9b', \(nowMs));
+            INSERT INTO message (id, session_id, time_created, data) VALUES ('m1', 'oc-s1', \(nowMs), '\(msg1)');
+            INSERT INTO message (id, session_id, time_created, data) VALUES ('m2', 'oc-s1', \(oldMs), '\(msg2)');
+            """
+            expect(sqlite3_exec(db, insertSQL, nil, nil, nil) == SQLITE_OK, "insert opencode rows")
+            sqlite3_close(db)
+
+            let provider = OpenCodeProvider(databaseURL: dbURL)
+            if case .success(let sum) = provider.scanTokens(now: now) {
+                expect(sum.today.total == 700, "opencode today=700")
+                expect(sum.today.thinking == 50, "opencode reasoning mapped to thinking=50")
+                expect(sum.allTime.total == 1900, "opencode allTime=1900")
+                expect(sum.recentSessions.first?.title == "OpenCode Audit", "opencode session title joined")
+            } else {
+                expect(false, "planted opencode scan failed")
+            }
+        } catch {
+            expect(false, "unexpected error: \(error)")
+        }
+        print("PASS: testOpenCodeProviderPlantedAndMissing")
+    }
+
+    static func testClaudeCodeProviderAlphaPlantedAndMalformed() {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("vista-cc-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: dir) }
+
+        let provider = ClaudeCodeProvider(rootDirectory: dir)
+        expect(provider.capabilities.isAlpha, "ClaudeCode isAlpha is true")
+        expect(!provider.capabilities.supportsQuota, "ClaudeCode supportsQuota is false")
+
+        do {
+            let projDir = dir.appendingPathComponent("projects/demo-repo", isDirectory: true)
+            try fm.createDirectory(at: projDir, withIntermediateDirectories: true)
+
+            let now = Date()
+            let iso = ISO8601DateFormatter()
+            iso.formatOptions = [.withInternetDateTime]
+            let nowStr = iso.string(from: now)
+
+            let historyLine = #"{"display":"Fix auth middleware","timestamp":1700000000000,"sessionId":"cc-sess-1"}"#
+            try historyLine.write(to: dir.appendingPathComponent("history.jsonl"), atomically: true, encoding: .utf8)
+
+            let jsonl = """
+            {"type":"assistant","timestamp":"\(nowStr)","sessionId":"cc-sess-1","message":{"model":"claude-sonnet-4","usage":{"input_tokens":500,"cache_read_input_tokens":200,"output_tokens":100}}}
+            {broken json line
+            """
+            try jsonl.write(to: projDir.appendingPathComponent("cc-sess-1.jsonl"), atomically: true, encoding: .utf8)
+
+            if case .success(let sum) = provider.scanTokens(now: now) {
+                expect(sum.today.total == 800, "claude today=800")
+                expect(sum.allTime.total == 800, "claude allTime=800")
+                expect(sum.skippedMalformedLines == 1, "claude skipped 1 malformed line")
+                expect(sum.recentSessions.first?.title == "Fix auth middleware", "claude history title joined")
+            } else {
+                expect(false, "claude planted scan failed")
+            }
+        } catch {
+            expect(false, "unexpected error: \(error)")
+        }
+        print("PASS: testClaudeCodeProviderAlphaPlantedAndMalformed")
+    }
+
+    static func testProviderScopeMetadata() {
+        expect(!ProviderScope.antigravity.isAlpha, "AGY not alpha")
+        expect(!ProviderScope.opencode.isAlpha, "OpenCode not alpha")
+        expect(ProviderScope.claudeCode.isAlpha, "ClaudeCode is alpha")
+        expect(ProviderScope.all.providerId == nil, "ALL scope has nil providerId")
+        print("PASS: testProviderScopeMetadata")
     }
 }

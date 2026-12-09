@@ -67,10 +67,19 @@ struct PopoverView: View {
             Circle()
                 .fill(statusDotColor)
                 .frame(width: 7, height: 7)
-            Text(uiState.showingSettings ? "VISTA · SETTINGS" : "VISTA · ANTIGRAVITY")
+            Text(uiState.showingSettings ? "VISTA · SETTINGS" : "VISTA · \(prefs.selectedProvider.fullName)")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .tracking(1.1)
                 .foregroundStyle(palette.ink)
+
+            if !uiState.showingSettings && prefs.selectedProvider.isAlpha {
+                Text("ALPHA")
+                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(palette.accent.opacity(0.22), in: RoundedRectangle(cornerRadius: 3))
+                    .foregroundStyle(palette.accent)
+            }
 
             if !uiState.showingSettings && LowQuotaBadge.shouldShowWarning(snapshot: store.quota, enabled: prefs.showLowQuotaBadge) {
                 Text("LOW QUOTA")
@@ -125,62 +134,132 @@ struct PopoverView: View {
         return palette.signal
     }
 
+    private var activeSummary: TokenSummary {
+        store.tokens(for: prefs.selectedProvider)
+    }
+
+    private var providerSwitcherBar: some View {
+        HStack(spacing: 4) {
+            ForEach(ProviderScope.allCases) { scope in
+                let isSelected = prefs.selectedProvider == scope
+                Button(action: { prefs.selectedProvider = scope }) {
+                    HStack(spacing: 3) {
+                        Text(scope.label)
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        if scope.isAlpha {
+                            Text("α")
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .foregroundStyle(isSelected ? palette.accentInk : palette.accent)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+                    .background(
+                        isSelected ? palette.accent : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 4)
+                    )
+                    .foregroundStyle(isSelected ? palette.accentInk : palette.mute)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+    }
+
     @ViewBuilder
     private var dashboardView: some View {
-        if let err = store.quotaError {
-            let bannerTitle = store.quota == nil
-                ? "Quota unavailable"
-                : "Quota refresh failed · cached \(formattedTime(store.quota?.fetchedAt))"
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.danger)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(bannerTitle)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(palette.ink)
-                    Text(err)
-                        .font(.system(size: 10))
-                        .foregroundStyle(palette.mute)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-            }
-            .padding(10)
-            .background(palette.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.danger.opacity(0.35), lineWidth: 1))
-        }
+        providerSwitcherBar
 
-        if let quota = store.quota {
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(quota.groups) { group in
-                        quotaGroupCard(group, now: context.date)
+        if prefs.selectedProvider == .all || prefs.selectedProvider == .antigravity {
+            if let err = store.quotaError {
+                let bannerTitle = store.quota == nil
+                    ? "Quota unavailable"
+                    : "Quota refresh failed · cached \(formattedTime(store.quota?.fetchedAt))"
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.danger)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(bannerTitle)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(palette.ink)
+                        Text(err)
+                            .font(.system(size: 10))
+                            .foregroundStyle(palette.mute)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                }
+                .padding(10)
+                .background(palette.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.danger.opacity(0.35), lineWidth: 1))
+            }
+
+            if let quota = store.quota {
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(quota.groups) { group in
+                            quotaGroupCard(group, now: context.date)
+                        }
                     }
                 }
+                if prefs.showQuotaHistory {
+                    QuotaHistoryView(points: store.quotaHistory, palette: palette)
+                }
+            } else if store.quotaError == nil {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Fetching Antigravity quota...")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(palette.mute)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
             }
-        } else if store.quotaError == nil {
-            HStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.small)
-                Text("Fetching Antigravity quota...")
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(palette.mute)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
+        } else {
+            providerStatusCard(for: prefs.selectedProvider)
         }
 
         tokensCard
 
         if prefs.showDailyChart {
-            DailyChartView(points: store.tokens.daily7Days, includeCache: prefs.showCacheSeparately, palette: palette)
+            DailyChartView(points: activeSummary.daily7Days, includeCache: prefs.showCacheSeparately, palette: palette)
         }
 
         if prefs.showRecentSessions {
-            RecentSessionsView(sessions: store.tokens.recentSessions, includeCache: prefs.showCacheSeparately, palette: palette)
+            RecentSessionsView(sessions: activeSummary.recentSessions, includeCache: prefs.showCacheSeparately, palette: palette)
         }
+    }
+
+    private func providerStatusCard(for scope: ProviderScope) -> some View {
+        let isAlpha = scope.isAlpha
+        let title = isAlpha ? "CLAUDE CODE · ALPHA" : "OPENCODE · LOCAL DB"
+        let detail = isAlpha
+            ? "Alpha mode: no quota plan API available. Tracking local ~/.claude/projects transcripts in SQLite history."
+            : "Reading ~/.local/share/opencode/opencode.db read-only. No quota plan configured."
+        return HStack(alignment: .top, spacing: 8) {
+            Image(systemName: isAlpha ? "flask.fill" : "cylinder.split.1x2")
+                .font(.system(size: 12))
+                .foregroundStyle(isAlpha ? palette.accent : palette.signal)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(0.6)
+                    .foregroundStyle(palette.ink)
+                Text(detail)
+                    .font(.system(size: 10))
+                    .foregroundStyle(palette.mute)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+        }
+        .padding(10)
+        .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(isAlpha ? palette.accent.opacity(0.45) : palette.border, lineWidth: 1))
     }
 
     private func formattedTime(_ date: Date?) -> String {
@@ -255,17 +334,17 @@ struct PopoverView: View {
 
     private var activeTokenCounts: TokenCounts {
         switch prefs.selectedWindow {
-        case .today: return store.tokens.today
-        case .sevenDays: return store.tokens.last7Days
-        case .allTime: return store.tokens.allTime
+        case .today: return activeSummary.today
+        case .sevenDays: return activeSummary.last7Days
+        case .allTime: return activeSummary.allTime
         }
     }
 
     private var activeModels: [ModelTokenUsage] {
         switch prefs.selectedWindow {
-        case .today: return store.tokens.byModelToday
-        case .sevenDays: return store.tokens.byModel7Days
-        case .allTime: return store.tokens.byModelAllTime
+        case .today: return activeSummary.byModelToday
+        case .sevenDays: return activeSummary.byModel7Days
+        case .allTime: return activeSummary.byModelAllTime
         }
     }
 
@@ -384,6 +463,7 @@ struct PopoverView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 instrumentToggle("Include cache-read tokens", isOn: $prefs.showCacheSeparately)
+                instrumentToggle("Show SQLite quota history", isOn: $prefs.showQuotaHistory)
                 instrumentToggle("Show 7-day daily chart", isOn: $prefs.showDailyChart)
                 instrumentToggle("Show recent sessions", isOn: $prefs.showRecentSessions)
                 instrumentToggle("Low-quota warning badge (<20%)", isOn: $prefs.showLowQuotaBadge)
@@ -464,7 +544,7 @@ struct PopoverView: View {
             HStack {
                 if !uiState.showingSettings {
                     let updatedStr = store.quota.map { " · \(formattedTime($0.fetchedAt))" } ?? ""
-                    Text("\(store.tokens.scannedFiles) sessions · \(String(format: "%.0f", store.tokens.scanDurationMs))ms\(updatedStr)")
+                    Text("\(activeSummary.scannedFiles) sessions · \(String(format: "%.0f", activeSummary.scanDurationMs))ms\(updatedStr)")
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(palette.mute)
                 } else {
@@ -485,7 +565,7 @@ struct PopoverView: View {
                 .buttonStyle(.plain)
             }
             if !uiState.showingSettings {
-                Text("Quota via agy usage · Tokens from local CLI transcripts only")
+                Text("SQLite history · Antigravity, OpenCode & Claude Code (Alpha)")
                     .font(.system(size: 9, design: .monospaced))
                     .foregroundStyle(palette.mute.opacity(0.82))
             }
@@ -493,16 +573,16 @@ struct PopoverView: View {
     }
 
     private func copySummaryToClipboard() {
-        var lines: [String] = ["Vista — Antigravity Status"]
+        var lines: [String] = ["Vista — \(prefs.selectedProvider.fullName) Status"]
         if let quota = store.quota {
             for g in quota.groups {
                 let buckets = g.buckets.map { "\($0.window): \($0.remainingPercent)%" }.joined(separator: ", ")
                 lines.append("\(g.name): \(buckets)")
             }
         }
-        let todayVal = prefs.showCacheSeparately ? store.tokens.today.total : store.tokens.today.nonCachedTotal
-        let sevenVal = prefs.showCacheSeparately ? store.tokens.last7Days.total : store.tokens.last7Days.nonCachedTotal
-        let allVal = prefs.showCacheSeparately ? store.tokens.allTime.total : store.tokens.allTime.nonCachedTotal
+        let todayVal = prefs.showCacheSeparately ? activeSummary.today.total : activeSummary.today.nonCachedTotal
+        let sevenVal = prefs.showCacheSeparately ? activeSummary.last7Days.total : activeSummary.last7Days.nonCachedTotal
+        let allVal = prefs.showCacheSeparately ? activeSummary.allTime.total : activeSummary.allTime.nonCachedTotal
         lines.append("Tokens Today: \(VistaFormat.exactTokens(todayVal))")
         lines.append("Tokens 7 Days: \(VistaFormat.exactTokens(sevenVal))")
         lines.append("Tokens All Time: \(VistaFormat.exactTokens(allVal))")

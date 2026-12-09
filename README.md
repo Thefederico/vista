@@ -1,6 +1,6 @@
 # Vista
 
-Native macOS menu bar visualizer for Antigravity quota (`agy usage --json`) and local CLI token counts.
+Native macOS menu bar visualizer for Antigravity, OpenCode, and Claude Code (Alpha) usage with persistent SQLite history.
 
 ![Vista Instrument Panel](docs/screenshot.png)
 
@@ -21,10 +21,12 @@ Builds `dist/Vista.app` in release mode and launches it in the macOS menu bar (`
 ## Features
 
 - **Menu Bar Gauge**: Custom vector arc icon + configurable label (`Both`, `Quota`, `Tokens`, `Icon`), plus optional red warning badge when any bucket drops below 20%.
-- **Quota Dashboard**: `Gemini Models` and `Claude and GPT models` 5-hour and weekly remaining bars with exact percentages and reset countdowns.
-- **Local Token Counter**: Sums `input`, `cache_read`, `output`, and `thinking` tokens across `TODAY`, `7 DAYS`, and `ALL TIME`, with per-model breakdown and recent session titles from `conversation_summaries.db`.
+- **Modular Providers**: Switch between `ALL`, `AGY` (Antigravity), `OPENCODE` (`~/.local/share/opencode/opencode.db`), and `CLAUDE α` (Claude Code in **Alpha** mode).
+- **SQLite History**: Persists quota snapshots, daily token totals, per-model breakdowns, and recent sessions in `~/Library/Application Support/Vista/vista-history.db` so history survives transcript deletion or rotation.
+- **Quota Dashboard & History**: `Gemini Models` and `Claude and GPT models` 5-hour and weekly remaining bars with exact percentages, reset countdowns, and SQLite quota history strip.
+- **Local Token Counter**: Sums `input`, `cache_read`, `output`, and `thinking` tokens across `TODAY`, `7 DAYS`, and `ALL TIME`, with per-model breakdown and recent session titles.
 - **7-Day Burn Chart**: Daily bar chart with hover inspection.
-- **Options**: Switch between `Instrument` (dark) and `Translucent` (macOS vibrancy) themes, refresh intervals (`1m`, `5m`, `15m`, `Manual`), and toggle cache-read tokens, daily chart, recent sessions, or low-quota badge.
+- **Options**: Switch between `Instrument` (dark) and `Translucent` (macOS vibrancy) themes, refresh intervals (`1m`, `5m`, `15m`, `Manual`), and toggle cache-read tokens, SQLite quota history, daily chart, recent sessions, or low-quota badge.
 
 ## Tests & Verification
 
@@ -35,5 +37,8 @@ swift run VistaTests
 
 ## Honest Limits
 
-- Quota data comes exclusively from `agy usage --json`.
-- Token counts come exclusively from local Antigravity CLI transcripts (`~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl`) and exclude deleted conversations or sessions on other machines.
+- Antigravity quota data comes exclusively from `agy usage --json`.
+- Antigravity token counts come from local Antigravity CLI transcripts (`~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl`).
+- OpenCode token counts are read strictly read-only from `~/.local/share/opencode/opencode.db`; OpenCode has no quota plan configured.
+- **Claude Code is in Alpha mode**: there is no quota plan API for Claude Code, so it only reads local `~/.claude/projects/*/*.jsonl` transcripts when present and displays an explicit `ALPHA` badge.
+- All external tool databases and files are opened read-only; Vista only writes to its own `~/Library/Application Support/Vista/vista-history.db`.

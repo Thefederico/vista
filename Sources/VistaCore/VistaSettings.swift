@@ -82,16 +82,58 @@ public enum TokenWindow: String, CaseIterable, Codable, Sendable, Identifiable {
     }
 }
 
+public enum ProviderScope: String, CaseIterable, Codable, Sendable, Identifiable {
+    case all = "all"
+    case antigravity = "antigravity"
+    case opencode = "opencode"
+    case claudeCode = "claude_code"
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .all: return "ALL"
+        case .antigravity: return "AGY"
+        case .opencode: return "OPENCODE"
+        case .claudeCode: return "CLAUDE"
+        }
+    }
+
+    public var fullName: String {
+        switch self {
+        case .all: return "ALL PROVIDERS"
+        case .antigravity: return "ANTIGRAVITY"
+        case .opencode: return "OPENCODE"
+        case .claudeCode: return "CLAUDE CODE"
+        }
+    }
+
+    public var isAlpha: Bool {
+        self == .claudeCode
+    }
+
+    public var providerId: ProviderID? {
+        switch self {
+        case .all: return nil
+        case .antigravity: return .antigravity
+        case .opencode: return .opencode
+        case .claudeCode: return .claudeCode
+        }
+    }
+}
+
 public final class VistaPreferences: ObservableObject, @unchecked Sendable {
     @Published public var displayMode: MenuBarDisplayMode { didSet { save() } }
     @Published public var quotaTarget: PrimaryQuotaTarget { didSet { save() } }
     @Published public var theme: VisualTheme { didSet { save() } }
     @Published public var refreshInterval: RefreshIntervalOption { didSet { save() } }
     @Published public var selectedWindow: TokenWindow { didSet { save() } }
+    @Published public var selectedProvider: ProviderScope { didSet { save() } }
     @Published public var showCacheSeparately: Bool { didSet { save() } }
     @Published public var showDailyChart: Bool { didSet { save() } }
     @Published public var showRecentSessions: Bool { didSet { save() } }
     @Published public var showLowQuotaBadge: Bool { didSet { save() } }
+    @Published public var showQuotaHistory: Bool { didSet { save() } }
 
     private let defaults: UserDefaults
     private let prefix = "vista.pref."
@@ -104,10 +146,12 @@ public final class VistaPreferences: ObservableObject, @unchecked Sendable {
         let rawRefresh = defaults.object(forKey: prefix + "refreshInterval") as? Int
         self.refreshInterval = rawRefresh.flatMap(RefreshIntervalOption.init(rawValue:)) ?? .fiveMinutes
         self.selectedWindow = defaults.string(forKey: prefix + "selectedWindow").flatMap(TokenWindow.init(rawValue:)) ?? .today
+        self.selectedProvider = defaults.string(forKey: prefix + "selectedProvider").flatMap(ProviderScope.init(rawValue:)) ?? .antigravity
         self.showCacheSeparately = defaults.object(forKey: prefix + "showCacheSeparately") as? Bool ?? true
         self.showDailyChart = defaults.object(forKey: prefix + "showDailyChart") as? Bool ?? true
         self.showRecentSessions = defaults.object(forKey: prefix + "showRecentSessions") as? Bool ?? true
         self.showLowQuotaBadge = defaults.object(forKey: prefix + "showLowQuotaBadge") as? Bool ?? true
+        self.showQuotaHistory = defaults.object(forKey: prefix + "showQuotaHistory") as? Bool ?? true
     }
 
     private func save() {
@@ -116,10 +160,12 @@ public final class VistaPreferences: ObservableObject, @unchecked Sendable {
         defaults.set(theme.rawValue, forKey: prefix + "theme")
         defaults.set(refreshInterval.rawValue, forKey: prefix + "refreshInterval")
         defaults.set(selectedWindow.rawValue, forKey: prefix + "selectedWindow")
+        defaults.set(selectedProvider.rawValue, forKey: prefix + "selectedProvider")
         defaults.set(showCacheSeparately, forKey: prefix + "showCacheSeparately")
         defaults.set(showDailyChart, forKey: prefix + "showDailyChart")
         defaults.set(showRecentSessions, forKey: prefix + "showRecentSessions")
         defaults.set(showLowQuotaBadge, forKey: prefix + "showLowQuotaBadge")
+        defaults.set(showQuotaHistory, forKey: prefix + "showQuotaHistory")
     }
 }
 

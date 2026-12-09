@@ -37,6 +37,8 @@ struct VistaMain {
         let isGlass = variant == "glass"
         let isSettings = variant == "settings"
         let isNoExtras = variant == "no-extras"
+        let isOpenCode = variant == "opencode"
+        let isClaudeAlpha = variant == "claude-alpha"
 
         if variant == "menubar" {
             renderMenuBarStrip(to: path)
@@ -46,6 +48,13 @@ struct VistaMain {
         prefs.theme = isGlass ? .glass : .instrument
         prefs.showDailyChart = !isNoExtras
         prefs.showRecentSessions = !isNoExtras && !isSettings
+        if isOpenCode {
+            prefs.selectedProvider = .opencode
+        } else if isClaudeAlpha {
+            prefs.selectedProvider = .claudeCode
+        } else {
+            prefs.selectedProvider = .antigravity
+        }
 
         if isEmpty {
             store.quota = nil
@@ -102,6 +111,58 @@ struct VistaMain {
                 scanDurationMs: 94.2,
                 scannedAt: now
             )
+
+            store.quotaHistory = (0..<10).map { i in
+                QuotaHistoryPoint(
+                    providerId: ProviderID.antigravity.rawValue,
+                    fetchedAt: now.addingTimeInterval(TimeInterval(-3600 * (10 - i))),
+                    groupName: "Gemini Models",
+                    bucketId: "gemini-5h",
+                    bucketName: "Five Hour Limit",
+                    window: "5h",
+                    remainingFraction: max(0.14, 0.96 - Double(i) * 0.06),
+                    resetTime: nil
+                )
+            }
+
+            let ocTokens = TokenSummary(
+                today: TokenCounts(input: 1_240_000, cacheRead: 320_000, output: 195_000, thinking: 84_000, turns: 18),
+                last7Days: TokenCounts(input: 8_420_000, cacheRead: 2_100_000, output: 1_120_000, thinking: 420_000, turns: 112),
+                allTime: TokenCounts(input: 24_100_000, cacheRead: 6_300_000, output: 3_400_000, thinking: 1_150_000, turns: 340),
+                byModelToday: [ModelTokenUsage(model: "qwen3.5_9b", counts: TokenCounts(input: 1_240_000, cacheRead: 320_000, output: 195_000, thinking: 84_000, turns: 18))],
+                byModel7Days: [],
+                byModelAllTime: [],
+                daily7Days: sampleDaily,
+                recentSessions: [
+                    SessionTokenUsage(conversationId: "oc-1", title: "SQLite WAL reader audit", lastModified: now.addingTimeInterval(-600), counts: TokenCounts(input: 820_000, output: 110_000, turns: 11), primaryModel: "qwen3.5_9b")
+                ],
+                scannedFiles: 1,
+                skippedMalformedLines: 0,
+                scanDurationMs: 14.3,
+                scannedAt: now
+            )
+            let ccTokens = TokenSummary(
+                today: TokenCounts(input: 410_000, cacheRead: 92_000, output: 68_000, turns: 7),
+                last7Days: TokenCounts(input: 2_890_000, cacheRead: 610_000, output: 410_000, turns: 41),
+                allTime: TokenCounts(input: 6_120_000, cacheRead: 1_200_000, output: 910_000, turns: 92),
+                byModelToday: [ModelTokenUsage(model: "claude-sonnet-4", counts: TokenCounts(input: 410_000, cacheRead: 92_000, output: 68_000, turns: 7))],
+                byModel7Days: [],
+                byModelAllTime: [],
+                daily7Days: sampleDaily,
+                recentSessions: [
+                    SessionTokenUsage(conversationId: "cc-1", title: "Store metadata refactor", lastModified: now.addingTimeInterval(-1800), counts: TokenCounts(input: 410_000, output: 68_000, turns: 7), primaryModel: "claude-sonnet-4")
+                ],
+                scannedFiles: 4,
+                skippedMalformedLines: 0,
+                scanDurationMs: 8.1,
+                scannedAt: now
+            )
+            store.snapshotsByProvider = [
+                .antigravity: ProviderSnapshot(providerId: .antigravity, capabilities: AntigravityProvider().capabilities, quota: store.quota, quotaError: nil, tokens: store.tokens, scanError: nil),
+                .opencode: ProviderSnapshot(providerId: .opencode, capabilities: OpenCodeProvider().capabilities, quota: nil, quotaError: nil, tokens: ocTokens, scanError: nil),
+                .claudeCode: ProviderSnapshot(providerId: .claudeCode, capabilities: ClaudeCodeProvider().capabilities, quota: nil, quotaError: nil, tokens: ccTokens, scanError: nil)
+            ]
+            store.combinedTokens = store.tokens
         }
 
         let view = PopoverView(store: store, prefs: prefs, initialSettingsOpen: isSettings, enableScroll: false)
@@ -169,30 +230,30 @@ struct VistaMain {
     }
 
     static func runProbe() {
-        let scanner = TranscriptScanner()
-        let summary = scanner.scan()
-        print("SCAN_MS=\(String(format: "%.1f", summary.scanDurationMs))")
-        print("FILES=\(summary.scannedFiles) MALFORMED=\(summary.skippedMalformedLines)")
-        print("TODAY=\(summary.today.total) 7D=\(summary.last7Days.total) ALL=\(summary.allTime.total)")
-        if let agyPath = AgyLocator.resolveAgyPath() {
-            print("AGY_PATH=\(agyPath)")
-        } else {
-            print("AGY_PATH=MISSING")
-        }
+        let historyURL = HistoryStore.defaultDatabaseURL
+        print("HISTORY_DB=\(historyURL.path)")
 
         let sem = DispatchSemaphore(value: 0)
         Task {
-            let service = QuotaService()
-            do {
-                let snap = try await service.fetchUsage()
-                for g in snap.groups {
-                    for b in g.buckets {
-                        print("QUOTA \(g.name) | \(b.id) | \(b.remainingPercent)% | reset=\(VistaFormat.countdown(until: b.resetTime))")
+            let registry = ProviderRegistry.makeDefault()
+            let snapshots = await registry.refreshAll()
+            for snap in snapshots {
+                let alphaTag = snap.capabilities.isAlpha ? " [ALPHA]" : ""
+                print("PROVIDER=\(snap.providerId.rawValue)\(alphaTag) FILES=\(snap.tokens.scannedFiles) TODAY=\(snap.tokens.today.total) 7D=\(snap.tokens.last7Days.total) ALL=\(snap.tokens.allTime.total)")
+                if let q = snap.quota {
+                    for g in q.groups {
+                        for b in g.buckets {
+                            print("QUOTA \(g.name) | \(b.id) | \(b.remainingPercent)% | reset=\(VistaFormat.countdown(until: b.resetTime))")
+                        }
                     }
+                } else if let qErr = snap.quotaError {
+                    print("QUOTA_ERROR[\(snap.providerId.rawValue)]=\(qErr)")
+                } else if let note = snap.capabilities.statusNote {
+                    print("QUOTA_NOTE[\(snap.providerId.rawValue)]=\(note)")
                 }
-            } catch {
-                print("QUOTA_ERROR=\(error.localizedDescription)")
             }
+            let combined = await registry.loadCombinedTokens()
+            print("COMBINED TODAY=\(combined.today.total) 7D=\(combined.last7Days.total) ALL=\(combined.allTime.total)")
             sem.signal()
         }
         sem.wait()
@@ -302,48 +363,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 final class VistaStore: ObservableObject {
     @Published var quota: QuotaSnapshot?
     @Published var tokens: TokenSummary = .empty
+    @Published var combinedTokens: TokenSummary = .empty
+    @Published var snapshotsByProvider: [ProviderID: ProviderSnapshot] = [:]
+    @Published var quotaHistory: [QuotaHistoryPoint] = []
     @Published var quotaError: String?
     @Published var isRefreshing = false
 
-    private let quotaService = QuotaService()
-    private let scanner = TranscriptScanner()
+    private let registry = ProviderRegistry.makeDefault()
     var onUpdate: (() -> Void)?
 
-    func refreshTokensOnly() {
-        Task.detached(priority: .userInitiated) { [scanner] in
-            let scanned = scanner.scan()
-            await MainActor.run {
-                self.tokens = scanned
-                self.onUpdate?()
-            }
+    func snapshot(for scope: ProviderScope) -> ProviderSnapshot? {
+        guard let pid = scope.providerId else {
+            return snapshotsByProvider[.antigravity]
         }
+        return snapshotsByProvider[pid]
+    }
+
+    func tokens(for scope: ProviderScope) -> TokenSummary {
+        guard let pid = scope.providerId else {
+            return combinedTokens.allTime.total > 0 ? combinedTokens : tokens
+        }
+        return snapshotsByProvider[pid]?.tokens ?? .empty
+    }
+
+    func refreshTokensOnly() {
+        refreshAll()
     }
 
     func refreshAll() {
         guard !isRefreshing else { return }
         isRefreshing = true
 
-        Task.detached(priority: .userInitiated) { [scanner, quotaService] in
-            let scanned = scanner.scan()
-            await MainActor.run {
-                self.tokens = scanned
-                self.onUpdate?()
+        Task.detached(priority: .userInitiated) { [registry] in
+            let snapshots = await registry.refreshAll()
+            let combined = await registry.loadCombinedTokens()
+            let history = await registry.loadQuotaHistory(providerId: .antigravity, limit: 24)
+            var byProvider: [ProviderID: ProviderSnapshot] = [:]
+            for snap in snapshots {
+                byProvider[snap.providerId] = snap
             }
+            let agy = byProvider[.antigravity]
 
-            do {
-                let snap = try await quotaService.fetchUsage()
-                await MainActor.run {
-                    self.quota = snap
-                    self.quotaError = nil
-                    self.isRefreshing = false
-                    self.onUpdate?()
-                }
-            } catch {
-                await MainActor.run {
-                    self.quotaError = error.localizedDescription
-                    self.isRefreshing = false
-                    self.onUpdate?()
-                }
+            await MainActor.run {
+                self.snapshotsByProvider = byProvider
+                self.combinedTokens = combined
+                self.quotaHistory = history
+                self.quota = agy?.quota
+                self.quotaError = agy?.quotaError
+                self.tokens = agy?.tokens ?? combined
+                self.isRefreshing = false
+                self.onUpdate?()
             }
         }
     }
