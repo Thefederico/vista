@@ -1,0 +1,11 @@
+ts	id	event	commit	hash	note	result
+2026-12-09T04:52:39Z	waived-package-swift	waive	7c0dc9f		SwiftPM manifest with no runtime logic	waived
+2026-12-09T04:52:39Z	waived-sources-vistaapp-vistaapp-swift	waive	7c0dc9f		SwiftUI and AppKit menu bar presentation glue	waived
+2026-12-09T04:52:39Z	waived-sources-vistaapp-popoverview-swift	waive	7c0dc9f		SwiftUI and AppKit menu bar presentation glue	waived
+2026-12-09T04:52:39Z	waived-sources-vistaapp-theme-swift	waive	7c0dc9f		SwiftUI and AppKit menu bar presentation glue	waived
+2026-12-09T04:52:39Z	waived-sources-vistaapp-features-dailychartview-swift	waive	7c0dc9f		SwiftUI and AppKit menu bar presentation glue	waived
+2026-12-09T04:52:39Z	waived-sources-vistaapp-features-lowquotabadge-swift	waive	7c0dc9f		SwiftUI and AppKit menu bar presentation glue	waived
+2026-12-09T04:52:39Z	waived-sources-vistaapp-features-recentsessionsview-swift	waive	7c0dc9f		SwiftUI and AppKit menu bar presentation glue	waived
+2026-12-09T04:52:39Z	quota-clamping	add	7c0dc9f	c13f9cdd9159f2f5	QuotaBucket.clampedFraction is always in 0.0...1.0 and AgyUsageParser.parse throws on malformed JSON	unchecked
+2026-12-09T04:52:39Z	token-monotonicity	add	7c0dc9f	d5eaa9190a31b4a9	TranscriptScanner.scan preserves today <= last7Days <= allTime and skips malformed lines	unchecked
+2026-12-09T04:52:40Z	statusbar-format	add	7c0dc9f	770267c48ef1c829	StatusBarFormatter and VistaFormat produce exact outputs for all MenuBarDisplayMode values	unchecked

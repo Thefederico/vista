@@ -16,7 +16,7 @@ final class PopoverUIState: ObservableObject {
 struct PopoverView: View {
     @ObservedObject var store: VistaStore
     @ObservedObject var prefs: VistaPreferences
-    @ObservedObject private var uiState: PopoverUIState
+    @StateObject private var uiState: PopoverUIState
 
     private var palette: VistaPalette {
         VistaPalette.forTheme(prefs.theme)
@@ -56,7 +56,7 @@ struct PopoverView: View {
     init(store: VistaStore, prefs: VistaPreferences, initialSettingsOpen: Bool = false) {
         self.store = store
         self.prefs = prefs
-        self.uiState = PopoverUIState(initialSettingsOpen: initialSettingsOpen)
+        _uiState = StateObject(wrappedValue: PopoverUIState(initialSettingsOpen: initialSettingsOpen))
     }
 
     private var headerBar: some View {

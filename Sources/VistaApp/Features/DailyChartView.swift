@@ -9,7 +9,7 @@ struct DailyChartView: View {
     let points: [DailyTokenPoint]
     let palette: VistaPalette
 
-    @ObservedObject private var uiState = DailyChartUIState()
+    @StateObject private var uiState = DailyChartUIState()
 
     private var maxTokens: Int64 {
         max(1, points.map(\.counts.total).max() ?? 1)

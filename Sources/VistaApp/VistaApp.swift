@@ -227,12 +227,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.updateStatusButton()
         }
 
+        prefs.$refreshInterval
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.rescheduleTimer()
+            }
+            .store(in: &cancellables)
+
         prefs.objectWillChange
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 DispatchQueue.main.async {
                     self?.updateStatusButton()
-                    self?.rescheduleTimer()
                 }
             }
             .store(in: &cancellables)

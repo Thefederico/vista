@@ -331,35 +331,44 @@ public final class TranscriptScanner: @unchecked Sendable {
     private static let plannerMarker = Array("\"PLANNER_RESPONSE\"".utf8)
 
     private static func parseISODate(_ str: String) -> Date? {
-        // Fast path for "YYYY-MM-DDTHH:MM:SSZ" or "YYYY-MM-DDTHH:MM:SS.sssZ"
+        // Fast path for UTC "YYYY-MM-DDTHH:MM:SSZ" or "YYYY-MM-DDTHH:MM:SS.sssZ"
         let bytes = Array(str.utf8)
-        guard bytes.count >= 20,
-              bytes[4] == 45, bytes[7] == 45, bytes[10] == 84,
-              bytes[13] == 58, bytes[16] == 58 else {
-            return nil
+        if bytes.count >= 20,
+           bytes.last == 90, // 'Z'
+           bytes[4] == 45, bytes[7] == 45, bytes[10] == 84,
+           bytes[13] == 58, bytes[16] == 58 {
+            func digit(_ i: Int) -> Int? {
+                let b = bytes[i]
+                return (b >= 48 && b <= 57) ? Int(b - 48) : nil
+            }
+            func two(_ i: Int) -> Int? {
+                guard let a = digit(i), let b = digit(i + 1) else { return nil }
+                return a * 10 + b
+            }
+            if let y1 = two(0), let y2 = two(2),
+               let month = two(5), let day = two(8),
+               let hour = two(11), let minute = two(14), let second = two(17),
+               (1...12).contains(month), (1...31).contains(day),
+               (0...23).contains(hour), (0...59).contains(minute), (0...60).contains(second) {
+                var tmStruct = tm()
+                tmStruct.tm_year = Int32(y1 * 100 + y2 - 1900)
+                tmStruct.tm_mon = Int32(month - 1)
+                tmStruct.tm_mday = Int32(day)
+                tmStruct.tm_hour = Int32(hour)
+                tmStruct.tm_min = Int32(minute)
+                tmStruct.tm_sec = Int32(second)
+                let epoch = timegm(&tmStruct)
+                if epoch != -1 {
+                    return Date(timeIntervalSince1970: TimeInterval(epoch))
+                }
+            }
         }
-        func digit(_ i: Int) -> Int? {
-            let b = bytes[i]
-            return (b >= 48 && b <= 57) ? Int(b - 48) : nil
-        }
-        func two(_ i: Int) -> Int? {
-            guard let a = digit(i), let b = digit(i + 1) else { return nil }
-            return a * 10 + b
-        }
-        guard let y1 = two(0), let y2 = two(2),
-              let month = two(5), let day = two(8),
-              let hour = two(11), let minute = two(14), let second = two(17) else {
-            return nil
-        }
-        var tmStruct = tm()
-        tmStruct.tm_year = Int32(y1 * 100 + y2 - 1900)
-        tmStruct.tm_mon = Int32(month - 1)
-        tmStruct.tm_mday = Int32(day)
-        tmStruct.tm_hour = Int32(hour)
-        tmStruct.tm_min = Int32(minute)
-        tmStruct.tm_sec = Int32(second)
-        let epoch = timegm(&tmStruct)
-        return Date(timeIntervalSince1970: TimeInterval(epoch))
+        let f1 = ISO8601DateFormatter()
+        f1.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f1.date(from: str) { return d }
+        let f2 = ISO8601DateFormatter()
+        f2.formatOptions = [.withInternetDateTime]
+        return f2.date(from: str)
     }
 
     private static func parseTranscriptFile(url: URL, modDate: Date, fileSize: Int64) -> CachedFile {

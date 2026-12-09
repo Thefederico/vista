@@ -23,8 +23,8 @@ let package = Package(
             dependencies: ["VistaCore"],
             path: "Sources/VistaApp"
         ),
-        .testTarget(
-            name: "VistaCoreTests",
+        .executableTarget(
+            name: "VistaTests",
             dependencies: ["VistaCore"],
             path: "Tests/VistaCoreTests"
         )

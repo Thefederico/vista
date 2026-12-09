@@ -235,12 +235,28 @@ public actor QuotaService {
                 }
                 timer.resume()
 
+                final class DataBox: @unchecked Sendable { var data = Data() }
                 do {
                     try process.run()
-                    let outData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
-                    let errData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+                    let outBox = DataBox()
+                    let errBox = DataBox()
+                    let pipeGroup = DispatchGroup()
+                    pipeGroup.enter()
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        outBox.data = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
+                        pipeGroup.leave()
+                    }
+                    pipeGroup.enter()
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        errBox.data = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+                        pipeGroup.leave()
+                    }
+                    pipeGroup.wait()
                     process.waitUntilExit()
                     timer.cancel()
+
+                    let outData = outBox.data
+                    let errData = errBox.data
 
                     lock.lock()
                     defer { lock.unlock() }

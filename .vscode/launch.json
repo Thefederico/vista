@@ -1,0 +1,44 @@
+{
+  "configurations": [
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:vista}",
+      "name": "Debug VistaApp",
+      "target": "VistaApp",
+      "configuration": "debug",
+      "preLaunchTask": "swift: Build Debug VistaApp"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:vista}",
+      "name": "Release VistaApp",
+      "target": "VistaApp",
+      "configuration": "release",
+      "preLaunchTask": "swift: Build Release VistaApp"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:vista}",
+      "name": "Debug VistaTests",
+      "target": "VistaTests",
+      "configuration": "debug",
+      "preLaunchTask": "swift: Build Debug VistaTests"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:vista}",
+      "name": "Release VistaTests",
+      "target": "VistaTests",
+      "configuration": "release",
+      "preLaunchTask": "swift: Build Release VistaTests"
+    }
+  ]
+}
