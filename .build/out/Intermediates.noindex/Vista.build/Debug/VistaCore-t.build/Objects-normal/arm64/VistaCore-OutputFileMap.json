@@ -1,0 +1,39 @@
+{
+  "" : {
+    "diagnostics" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/VistaCore-primary.dia",
+    "emit-module-dependencies" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/VistaCore-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/VistaCore-primary-emit-module.dia",
+    "pch" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/VistaCore-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/VistaCore-primary.swiftdeps"
+  },
+  "/Users/fede/Dev/vista/Sources/VistaCore/Formatting.swift" : {
+    "const-values" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/Formatting.swiftconstvalues",
+    "dependencies" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/Formatting.d",
+    "diagnostics" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/Formatting.dia",
+    "index-unit-output-path" : "/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/Formatting.o",
+    "llvm-bc" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/Formatting.bc",
+    "object" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/Formatting.o",
+    "swift-dependencies" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/Formatting.swiftdeps",
+    "swiftmodule" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/Formatting~partial.swiftmodule"
+  },
+  "/Users/fede/Dev/vista/Sources/VistaCore/QuotaService.swift" : {
+    "const-values" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/QuotaService.swiftconstvalues",
+    "dependencies" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/QuotaService.d",
+    "diagnostics" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/QuotaService.dia",
+    "index-unit-output-path" : "/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/QuotaService.o",
+    "llvm-bc" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/QuotaService.bc",
+    "object" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/QuotaService.o",
+    "swift-dependencies" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/QuotaService.swiftdeps",
+    "swiftmodule" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/QuotaService~partial.swiftmodule"
+  },
+  "/Users/fede/Dev/vista/Sources/VistaCore/TranscriptScanner.swift" : {
+    "const-values" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/TranscriptScanner.swiftconstvalues",
+    "dependencies" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/TranscriptScanner.d",
+    "diagnostics" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/TranscriptScanner.dia",
+    "index-unit-output-path" : "/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/TranscriptScanner.o",
+    "llvm-bc" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/TranscriptScanner.bc",
+    "object" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/TranscriptScanner.o",
+    "swift-dependencies" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/TranscriptScanner.swiftdeps",
+    "swiftmodule" : "/Users/fede/Dev/vista/.build/out/Intermediates.noindex/Vista.build/Debug/VistaCore-t.build/Objects-normal/arm64/TranscriptScanner~partial.swiftmodule"
+  }
+}

@@ -1,0 +1,691 @@
+[
+  {
+    "isFramework" : true,
+    "moduleName" : "Accessibility",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Accessibility-1LOD78EM4YVH5.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "AppKit",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/AppKit-1YZ17PTPCEIGO.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "ColorSync",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/ColorSync-7GSGHOTJKY1K.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "Combine",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Combine-6XLYXLPQT41P.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "CoreAudio",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreAudio-3SFNBDLMB1SF5.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "CoreData",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreData-1E15CDSACUG0L.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "CoreFoundation",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreFoundation-1KOYBTY5RLOB8.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "CoreGraphics",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreGraphics-I8398U7Q5G5A.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "CoreImage",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreImage-2YWSN6OEBBRBT.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "CoreMedia",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreMedia-KEDT1KC1FK0W.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "CoreText",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreText-155IQJFTFPO90.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "CoreTransferable",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreTransferable-I7MIXTKRHCI0.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "CoreVideo",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreVideo-3JZSXSGFRC8CC.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Darwin",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Darwin-7NA7094FLMWO.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "DataDetection",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/DataDetection-3NB418XCZNDVO.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "DeveloperToolsSupport",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/DeveloperToolsSupport-VIY9EKAN3IDO.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Dispatch",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Dispatch-2MYH8UJ9C2V1R.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "Foundation",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Foundation-3MATG3L6L9II3.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "IOKit",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/IOKit-12041BYTUOI3M.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "ImageIO",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/ImageIO-27VEPOGMR9HON.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Metal",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Metal-26BPT1G4SCN6T.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "OSLog",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/OSLog-2LSALWVDALGMI.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "ObjectiveC",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/ObjectiveC-2K08YZLILZEFL.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Observation",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Observation-1AGXEUXDQUNV9.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "QuartzCore",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/QuartzCore-3VK8A3197QS5X.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Spatial",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Spatial-3CWG4PWUDUKFW.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Swift",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Swift-36FZ206HO5SRZ.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "SwiftOnoneSupport",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/SwiftOnoneSupport-1B10AIKXAPF7B.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "SwiftUI",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/SwiftUI-P5TQGAYNV8FF.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "SwiftUICore",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/SwiftUICore-1NT1XYNDODA6B.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "Symbols",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Symbols-3E488JM6IVLIN.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Synchronization",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Synchronization-3RE59EJECG0T1.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "System",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/System-3U3XQDGBFJ3Y9.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "UniformTypeIdentifiers",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/UniformTypeIdentifiers-31PVA5OSGHA4.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "VistaCore",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/Products\/Debug\/VistaCore.swiftmodule\/arm64-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "XPC",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/XPC-3VMWMSU8UJ10Y.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_Builtin_float",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_float-31L0X8MY1GYGT.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_Concurrency",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_Concurrency-56TJFAN88MJR.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation1",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_DarwinFoundation1-G164XWX9HRLW.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation2",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_DarwinFoundation2-310XGV3PBKA0C.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation3",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_DarwinFoundation3-ONRI0OIXQGRX.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_StringProcessing",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_StringProcessing-3JPTDF96FVC1R.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "os",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/os-6H676QWB9OWW.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "simd",
+    "modulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/simd-2J5X8HM72IA04.swiftmodule"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/Accessibility.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Accessibility-B61YFYQMISIHQCZA87KUZ93GO.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Accessibility"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/AppKit.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/AppKit-9NW95PRQGVNA2YT6HGTY1RNQH.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "AppKit"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/ApplicationServices.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/ApplicationServices-4CA3CH1E941Z8JZR2CW4QGLGQ.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "ApplicationServices"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/CFNetwork.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CFNetwork-50KB4OST2XT30UI5R9L4NNHXW.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CFNetwork"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/cups.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CUPS-4MV4ZW3A0YW4JIXPU745076L6.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CUPS"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/ColorSync.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/ColorSync-D6T9MDB9LR31RCRSAK0IFXZHX.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "ColorSync"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/CoreAudio.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreAudio-1TXOHVPT3YU3I73FP6SF7G09E.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreAudio"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/CoreAudioTypes.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreAudioTypes-1FCOG3LS8RE4VHNCL6A4476KN.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreAudioTypes"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/CoreData.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreData-8V4QRME3T5N79YIT0FBRPCLKR.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreData"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/CoreFoundation.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreFoundation-LC4F0TXWE3URLZ6ZGF6HTARK.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreFoundation"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/CoreGraphics.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreGraphics-C53BERC45GW7349QIY8A8MV36.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreGraphics"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/CoreImage.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreImage-DE2KB4OM2PKEQ1SO6JMLESODP.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreImage"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/CoreMedia.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreMedia-9Y408NNE8H9O79IA3C2PF57NW.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreMedia"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/CoreServices.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreServices-72D7IKC6ZQ57XBGD7MT4T5MIY.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreServices"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/CoreText.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreText-4NTS3GKLNE0IRU0VNKB20BQOE.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreText"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/CoreTransferable.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreTransferable-6WXZCM8OZCYY5QGA5DUVO23CY.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreTransferable"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/CoreVideo.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/CoreVideo-90DF031L0BE9JY0U5C24YLU9L.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreVideo"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/Darwin.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Darwin-2EP2HU0PYVSPMQX765SUHP0MD.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Darwin"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/DataDetection.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/DataDetection-4164BLJLWMWDESDVHUCGH18T.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "DataDetection"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/DeveloperToolsSupport.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/DeveloperToolsSupport-6GCUZYSJEOY5SQAV1WDVYHP46.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "DeveloperToolsSupport"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/DiskArbitration.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/DiskArbitration-2TON8XQLJQJE9ABIQRYW7XSXM.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "DiskArbitration"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/dispatch.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Dispatch-BCJ4ZVBBFJ0CNDHAR9SV5LKBH.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Dispatch"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/Foundation.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Foundation-2YZH9IW1FVE6TVNYLK7P1NPHH.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Foundation"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/IOKit.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/IOKit-80OAAOQUDPZ3KGD3KG43GVSNA.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "IOKit"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/IOSurface.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/IOSurface-3Y8P9W42399WC24HEEXNA2XSI.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "IOSurface"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/ImageIO.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/ImageIO-4D2DCLKZQKG46U8PPLKL82UH4.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "ImageIO"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/DarwinBasic.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/MachO-3IVRZU81CWTEHW9O4EUFQ7DAP.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "MachO"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/Metal.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Metal-BWVEV5HF5TUAP0GT1C6K9MF1I.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Metal"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/OSLog.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/OSLog-7K8DQM8W5LG74YO40A8IJRAJ6.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "OSLog"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/ObjectiveC.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/ObjectiveC-EVSC90U03UXQD2ZRP0MJB70HN.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "ObjectiveC"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/OpenGL.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/OpenGL-5JFYHLV8J5SO7KKW5E33FWJOM.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "OpenGL"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/QuartzCore.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/QuartzCore-970YF3D5IIA1ZD2M608ZYPAY1.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "QuartzCore"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/SQLite3.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/SQLite3-4MXY3765S2MGXIJKU1DMHREJ1.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "SQLite3"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/Security.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Security-4Z89D986GDXNBN8G69NOIY3YE.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Security"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/Spatial\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Spatial-CVHOOC5VXOF2T51OYF333O5W2.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Spatial"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/lib\/swift\/shims\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/SwiftShims-9DC6R9E5UHFJNUX2OT1BPFIPM.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "SwiftShims"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/SwiftUI.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/SwiftUI-5U4X0V6OBHQFZAQMSG383BMH6.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "SwiftUI"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/SwiftUICore.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/SwiftUICore-F2GY7RM4Y14OCBVL8AWM6NT5K.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "SwiftUICore"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/Symbols.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/Symbols-1CPCNVGQHM3FNM2Z6J64FC2G3.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Symbols"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/System\/Library\/Frameworks\/UniformTypeIdentifiers.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/UniformTypeIdentifiers-G5VA4PFJB8EX0RDNYJZ34KH6.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "UniformTypeIdentifiers"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/xpc.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/XPC-66GFRY3NG77Y0QBY8740FB3AE.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "XPC"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/DarwinFoundation1.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_AvailabilityInternal-6KFGRLOX1FWAA63GZD3KQWL17.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_AvailabilityInternal"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_float-K2AE68MG1MBW501HKLN99TTZ.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_float"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_intrinsics-3TMVYFO2K1J45EHTSDH9QNAYE.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_intrinsics"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_inttypes-ED4EEG6IO5RLA029MWOWH6JQW.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_inttypes"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_limits-9FF7UTT7YWOFJ3Q6HQF1FBG2Q.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_limits"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stdarg-4U0LP0J6LYQWKQ7TIF6XP7IK1.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stdarg"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stdatomic-7NQH82NZ9R6P6DAM5O2EOUHG0.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stdatomic"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stdbool-7ZPTBCWD7Q8AWX7KOUD1GAJX1.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stdbool"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stddef-431U1DCMMKTK35CHNCNKANQPR.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stddef"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stdint-19W1AQT6B1Y1OBNTV56Z5CACQ.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stdint"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_Builtin_tgmath-W0FGL7E4ION85K82IJWK8C28.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_tgmath"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/DarwinFoundation1.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_DarwinFoundation1-B4VLGYPA7TBL0AWDIBOLXZYCY.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation1"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/DarwinFoundation2.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_DarwinFoundation2-2VSL65DZDATYG89ZJ08HR249E.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation2"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/DarwinFoundation3.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_DarwinFoundation3-B232N78PUJFUS0D4LHMDYZVEQ.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation3"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/lib\/swift\/shims\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/_SwiftConcurrencyShims-1R5AMF2GZKL38RY3GE5M6N9AV.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_SwiftConcurrencyShims"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/launch.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/launch-11ZDNZSQKRZNA520CU8JIZ4FT.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "launch"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/libDER\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/libDER-BICLP8435HZW9I6RKA73DGIH2.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "libDER"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/libkern.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/libkern-8K3ISBKCCCD09WAGD3E77N331.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "libkern"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/os.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/os-T9KN3IQTW0RF0EN3IO2E61TR.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "os"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/os.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/os_object-CRMTUHRHJLX17LXQ8Z66TGOPB.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "os_object"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/os.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/os_workgroup-2DSCJAOIS3OG380WBCIC905FD.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "os_workgroup"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/ptrauth-DIFOL82X7SWFGKSWC73ANO8LP.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "ptrauth"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/ptrcheck-4HKV5O52HYNOUG3ZPQVPP7HCR.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "ptrcheck"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/simd\/module.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/simd-DOAKCBFG4T6EKDKIGSEF057IO.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "simd"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/c_standard_library.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/string_h-1LG11D9N9T32SMI9NYJOQT3FI.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "string_h"
+  },
+  {
+    "clangModuleMapPath" : "\/Library\/Developer\/CommandLineTools\/SDKs\/MacOSX27.2.sdk\/usr\/include\/DarwinFoundation2.modulemap",
+    "clangModulePath" : "\/Users\/fede\/Dev\/vista\/.build\/out\/SDKExplicitPrecompiledModules\/sys_types-EOSRAUSUB43370FG8010D867I.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "sys_types"
+  }
+]

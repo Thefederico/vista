@@ -1,0 +1,4 @@
+module VistaCore {
+header "VistaCore-Swift.h"
+export *
+}
