@@ -6,6 +6,7 @@ import VistaCore
 final class PopoverUIState: ObservableObject {
     @Published var showingSettings: Bool
     @Published var copiedSummary = false
+    @Published var copiedHistory = false
     @Published var gaugeSweepProgress: Double = 1.0
 
     init(initialSettingsOpen: Bool = false) {
@@ -485,16 +486,17 @@ struct PopoverView: View {
 
             Button(action: copyHistoryExportJSON) {
                 HStack {
-                    Image(systemName: "square.and.arrow.up")
+                    Image(systemName: uiState.copiedHistory ? "checkmark" : "square.and.arrow.up")
                         .font(.system(size: 11))
-                    Text("Copy SQLite History (JSON)")
+                        .foregroundStyle(uiState.copiedHistory ? palette.signal : palette.ink)
+                    Text(uiState.copiedHistory ? "Copied SQLite History JSON" : "Copy SQLite History (JSON)")
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                     Spacer()
                 }
-                .foregroundStyle(palette.ink)
+                .foregroundStyle(uiState.copiedHistory ? palette.signal : palette.ink)
                 .padding(10)
                 .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(uiState.copiedHistory ? palette.signal.opacity(0.5) : palette.border, lineWidth: 1))
             }
             .buttonStyle(.plain)
         }
@@ -506,6 +508,10 @@ struct PopoverView: View {
               let json = String(data: data, encoding: .utf8) else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(json, forType: .string)
+        uiState.copiedHistory = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            uiState.copiedHistory = false
+        }
     }
 
     private func instrumentToggle(_ label: String, isOn: Binding<Bool>) -> some View {
@@ -577,7 +583,8 @@ struct PopoverView: View {
             HStack {
                 if !uiState.showingSettings {
                     let updatedStr = store.quota.map { " · \(formattedTime($0.fetchedAt))" } ?? ""
-                    Text("\(activeSummary.scannedFiles) sessions · \(String(format: "%.0f", activeSummary.scanDurationMs))ms\(updatedStr)")
+                    let sessionWord = activeSummary.scannedFiles == 1 ? "session" : "sessions"
+                    Text("\(activeSummary.scannedFiles) \(sessionWord) · \(String(format: "%.0f", activeSummary.scanDurationMs))ms\(updatedStr)")
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(palette.mute)
                 } else {
