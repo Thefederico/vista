@@ -16,6 +16,10 @@ struct DailyChartView: View {
         includeCache ? counts.total : counts.nonCachedTotal
     }
 
+    private var hasAnyData: Bool {
+        points.contains { value(for: $0.counts) > 0 }
+    }
+
     private var maxTokens: Int64 {
         max(1, points.map { value(for: $0.counts) }.max() ?? 1)
     }
@@ -28,19 +32,19 @@ struct DailyChartView: View {
                     .tracking(0.8)
                     .foregroundStyle(palette.mute)
                 Spacer()
-                if let hovered = uiState.hoveredDay, let pt = points.first(where: { $0.dayStart == hovered }) {
+                if let hovered = uiState.hoveredDay, let pt = points.first(where: { $0.dayStart == hovered }), hasAnyData {
                     let v = value(for: pt.counts)
                     Text("\(pt.label): \(VistaFormat.compactTokens(v)) (\(VistaFormat.exactTokens(v)))")
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(palette.accent)
                 } else {
-                    Text(points.isEmpty ? "NO DATA" : "PEAK \(VistaFormat.compactTokens(maxTokens))")
+                    Text(!hasAnyData ? "NO DATA" : "PEAK \(VistaFormat.compactTokens(maxTokens))")
                         .font(.system(size: 9, weight: .medium, design: .monospaced))
                         .foregroundStyle(palette.mute)
                 }
             }
 
-            if points.isEmpty {
+            if !hasAnyData {
                 Text("No 7-day token activity recorded.")
                     .font(.system(size: 11))
                     .foregroundStyle(palette.mute)

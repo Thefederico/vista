@@ -4,6 +4,12 @@ Native macOS menu bar visualizer for Antigravity quota (`agy usage --json`) and 
 
 ![Vista Instrument Panel](.100x/shots/pass-3-instrument.png)
 
+## Prerequisites
+
+- macOS 14+
+- Swift 6 (Xcode or Xcode Command Line Tools)
+- Authenticated `agy` CLI (`agy usage --json`)
+
 ## One-Command Run
 
 ```bash
