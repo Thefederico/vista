@@ -36,12 +36,12 @@ struct VistaPalette {
                 panel: Color(nsColor: .controlBackgroundColor).opacity(0.55),
                 inset: Color.primary.opacity(0.08),
                 ink: Color.primary,
-                mute: Color.secondary,
+                mute: Color.primary.opacity(0.68),
                 accent: Color(red: 0.831, green: 0.655, blue: 0.173),
                 accentInk: Color(red: 0.043, green: 0.071, blue: 0.125),
-                signal: Color(red: 0.220, green: 0.780, blue: 0.440),
-                danger: Color(red: 0.900, green: 0.300, blue: 0.300),
-                border: Color.primary.opacity(0.12),
+                signal: Color(red: 0.180, green: 0.720, blue: 0.400),
+                danger: Color(red: 0.880, green: 0.280, blue: 0.280),
+                border: Color.primary.opacity(0.18),
                 isGlass: true
             )
         }

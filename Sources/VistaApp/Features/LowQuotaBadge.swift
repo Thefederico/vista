@@ -10,9 +10,9 @@ enum LowQuotaBadge {
     }
 
     static func renderStatusIcon(fraction: Double, showWarningDot: Bool) -> NSImage {
-        let size = NSSize(width: 17, height: 17)
+        let size = NSSize(width: showWarningDot ? 20 : 17, height: 17)
         let image = NSImage(size: size, flipped: false) { rect in
-            let center = NSPoint(x: rect.midX - 0.5, y: rect.midY)
+            let center = NSPoint(x: 8.5, y: rect.midY)
             let radius: CGFloat = 6.0
 
             let track = NSBezierPath()
@@ -38,7 +38,7 @@ enum LowQuotaBadge {
             NSBezierPath(ovalIn: dotRect).fill()
 
             if showWarningDot {
-                let badgeRect = NSRect(x: rect.maxX - 5.5, y: rect.maxY - 5.5, width: 4.5, height: 4.5)
+                let badgeRect = NSRect(x: 14.5, y: rect.maxY - 5.5, width: 4.5, height: 4.5)
                 NSColor.systemRed.setFill()
                 NSBezierPath(ovalIn: badgeRect).fill()
             }

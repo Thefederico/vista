@@ -330,16 +330,44 @@ public final class TranscriptScanner: @unchecked Sendable {
 
     private static let plannerMarker = Array("\"PLANNER_RESPONSE\"".utf8)
 
+    private static func parseISODate(_ str: String) -> Date? {
+        // Fast path for "YYYY-MM-DDTHH:MM:SSZ" or "YYYY-MM-DDTHH:MM:SS.sssZ"
+        let bytes = Array(str.utf8)
+        guard bytes.count >= 20,
+              bytes[4] == 45, bytes[7] == 45, bytes[10] == 84,
+              bytes[13] == 58, bytes[16] == 58 else {
+            return nil
+        }
+        func digit(_ i: Int) -> Int? {
+            let b = bytes[i]
+            return (b >= 48 && b <= 57) ? Int(b - 48) : nil
+        }
+        func two(_ i: Int) -> Int? {
+            guard let a = digit(i), let b = digit(i + 1) else { return nil }
+            return a * 10 + b
+        }
+        guard let y1 = two(0), let y2 = two(2),
+              let month = two(5), let day = two(8),
+              let hour = two(11), let minute = two(14), let second = two(17) else {
+            return nil
+        }
+        var tmStruct = tm()
+        tmStruct.tm_year = Int32(y1 * 100 + y2 - 1900)
+        tmStruct.tm_mon = Int32(month - 1)
+        tmStruct.tm_mday = Int32(day)
+        tmStruct.tm_hour = Int32(hour)
+        tmStruct.tm_min = Int32(minute)
+        tmStruct.tm_sec = Int32(second)
+        let epoch = timegm(&tmStruct)
+        return Date(timeIntervalSince1970: TimeInterval(epoch))
+    }
+
     private static func parseTranscriptFile(url: URL, modDate: Date, fileSize: Int64) -> CachedFile {
         guard let data = try? Data(contentsOf: url, options: [.mappedIfSafe]) else {
             return CachedFile(modificationDate: modDate, fileSize: fileSize, events: [], malformedCount: 0)
         }
 
         let decoder = JSONDecoder()
-        let isoWithFrac = ISO8601DateFormatter()
-        isoWithFrac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let isoPlain = ISO8601DateFormatter()
-        isoPlain.formatOptions = [.withInternetDateTime]
 
         var events: [ParsedEvent] = []
         var malformed = 0
@@ -367,7 +395,7 @@ public final class TranscriptScanner: @unchecked Sendable {
                                 let outTok = entry.output_tokens ?? 0
                                 let thinkTok = entry.thinking_tokens ?? 0
                                 if inTok > 0 || cacheTok > 0 || outTok > 0 || thinkTok > 0 {
-                                    let ts = entry.created_at.flatMap { isoWithFrac.date(from: $0) ?? isoPlain.date(from: $0) }
+                                    let ts = entry.created_at.flatMap { parseISODate($0) }
                                     let modelName = (entry.model?.isEmpty == false ? entry.model! : "unknown")
                                     events.append(
                                         ParsedEvent(

@@ -49,7 +49,7 @@ struct VistaMain {
 
         if isEmpty {
             store.quota = nil
-            store.quotaError = "Could not find `agy` CLI in PATH or ~/.local/bin."
+            store.quotaError = "Could not find agy CLI in PATH or ~/.local/bin."
             store.tokens = .empty
         } else {
             store.quota = QuotaSnapshot(
@@ -129,7 +129,7 @@ struct VistaMain {
                 ("Quota (92%)", " 92%", 0.92, false),
                 ("Tokens (10.9M)", " 10.9M", 0.92, false),
                 ("Icon only", "", 0.92, false),
-                ("Low-Quota Alert (14%)", " 14% · 10.9M", 0.14, true)
+                ("Low-Quota Alert (14% · 10.9M)", " 14% · 10.9M", 0.14, true)
             ], id: \.0) { row in
                 HStack {
                     Text(row.0)

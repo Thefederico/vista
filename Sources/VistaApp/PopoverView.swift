@@ -115,6 +115,9 @@ struct PopoverView: View {
 
     private var statusDotColor: Color {
         if store.quotaError != nil { return palette.danger }
+        if LowQuotaBadge.shouldShowWarning(snapshot: store.quota, enabled: prefs.showLowQuotaBadge) {
+            return palette.danger
+        }
         if store.isRefreshing { return palette.accent }
         return palette.signal
     }
@@ -433,9 +436,15 @@ struct PopoverView: View {
     private var footerBar: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("\(store.tokens.scannedFiles) sessions · \(String(format: "%.0f", store.tokens.scanDurationMs))ms")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(palette.mute)
+                if !uiState.showingSettings {
+                    Text("\(store.tokens.scannedFiles) sessions · \(String(format: "%.0f", store.tokens.scanDurationMs))ms")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(palette.mute)
+                } else {
+                    Text("Preferences saved automatically")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(palette.mute)
+                }
                 Spacer()
                 Button(action: { NSApplication.shared.terminate(nil) }) {
                     Text("Quit")
@@ -448,9 +457,11 @@ struct PopoverView: View {
                 }
                 .buttonStyle(.plain)
             }
-            Text("Quota via agy usage · Tokens from local CLI transcripts only")
-                .font(.system(size: 9, design: .monospaced))
-                .foregroundStyle(palette.mute.opacity(0.75))
+            if !uiState.showingSettings {
+                Text("Quota via agy usage · Tokens from local CLI transcripts only")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(palette.mute.opacity(0.82))
+            }
         }
     }
 
