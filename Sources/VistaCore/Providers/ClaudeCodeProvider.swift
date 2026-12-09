@@ -89,7 +89,7 @@ public final class ClaudeCodeProvider: UsageProvider, @unchecked Sendable {
             for case let fileURL as URL in enumerator {
                 guard fileURL.pathExtension == "jsonl" else { continue }
                 scannedFiles += 1
-                if scannedFiles > 500 { break }
+                if scannedFiles > 5000 { break }
 
                 let attrs = try? fileURL.resourceValues(forKeys: [.contentModificationDateKey])
                 let fileMod = attrs?.contentModificationDate ?? now

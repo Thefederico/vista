@@ -139,9 +139,10 @@ public final class HistoryStore: @unchecked Sendable {
         CREATE INDEX IF NOT EXISTS idx_session_provider_mod
             ON session_usage (provider_id, last_modified DESC);
 
-        CREATE TABLE IF NOT EXISTS model_usage (
+        CREATE TABLE IF NOT EXISTS model_window_usage (
             provider_id TEXT NOT NULL,
             window_key TEXT NOT NULL,
+            period_key TEXT NOT NULL,
             model TEXT NOT NULL,
             input_tokens INTEGER NOT NULL,
             cache_read_tokens INTEGER NOT NULL,
@@ -149,7 +150,7 @@ public final class HistoryStore: @unchecked Sendable {
             thinking_tokens INTEGER NOT NULL,
             turns INTEGER NOT NULL,
             updated_at REAL NOT NULL,
-            PRIMARY KEY (provider_id, window_key, model)
+            PRIMARY KEY (provider_id, window_key, period_key, model)
         );
 
         CREATE TABLE IF NOT EXISTS provider_totals (
@@ -275,25 +276,38 @@ public final class HistoryStore: @unchecked Sendable {
         return QuotaSnapshot(groups: groups, fetchedAt: Date(timeIntervalSince1970: latestFetchedAt))
     }
 
-    public func loadQuotaHistory(providerId: String, limit: Int = 40) throws -> [QuotaHistoryPoint] {
+    public func loadQuotaHistory(providerId: String, bucketId: String? = nil, limit: Int = 40) throws -> [QuotaHistoryPoint] {
         lock.lock()
         defer { lock.unlock() }
         guard let db else { throw HistoryStoreError.openFailed("Database closed") }
 
-        let sql = """
-        SELECT provider_id, fetched_at, group_name, bucket_id, bucket_name, window_name, remaining_fraction, reset_time
-        FROM quota_snapshots
-        WHERE provider_id = ?
-        ORDER BY fetched_at DESC, id DESC
-        LIMIT ?;
-        """
+        let sql = bucketId == nil
+            ? """
+              SELECT provider_id, fetched_at, group_name, bucket_id, bucket_name, window_name, remaining_fraction, reset_time
+              FROM quota_snapshots
+              WHERE provider_id = ?
+              ORDER BY fetched_at DESC, id DESC
+              LIMIT ?;
+              """
+            : """
+              SELECT provider_id, fetched_at, group_name, bucket_id, bucket_name, window_name, remaining_fraction, reset_time
+              FROM quota_snapshots
+              WHERE provider_id = ? AND bucket_id = ?
+              ORDER BY fetched_at DESC, id DESC
+              LIMIT ?;
+              """
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
             throw HistoryStoreError.prepareFailed(String(cString: sqlite3_errmsg(db)))
         }
         defer { sqlite3_finalize(stmt) }
         sqlite3_bind_text(stmt, 1, providerId, -1, sqliteTransient)
-        sqlite3_bind_int(stmt, 2, Int32(max(1, limit)))
+        if let bucketId {
+            sqlite3_bind_text(stmt, 2, bucketId, -1, sqliteTransient)
+            sqlite3_bind_int(stmt, 3, Int32(max(1, limit)))
+        } else {
+            sqlite3_bind_int(stmt, 2, Int32(max(1, limit)))
+        }
 
         var points: [QuotaHistoryPoint] = []
         while sqlite3_step(stmt) == SQLITE_ROW {
@@ -417,17 +431,18 @@ public final class HistoryStore: @unchecked Sendable {
                 }
             }
 
-            // 3. Upsert model_usage per window
+            // 3. Upsert model_window_usage keyed by period_key (todayKey for today/7d, "all" for all-time)
+            let todayKey = dayKeyFmt.string(from: Calendar.current.startOfDay(for: now))
             let modelSQL = """
-            INSERT INTO model_usage
-                (provider_id, window_key, model, input_tokens, cache_read_tokens, output_tokens, thinking_tokens, turns, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(provider_id, window_key, model) DO UPDATE SET
-                input_tokens = MAX(model_usage.input_tokens, excluded.input_tokens),
-                cache_read_tokens = MAX(model_usage.cache_read_tokens, excluded.cache_read_tokens),
-                output_tokens = MAX(model_usage.output_tokens, excluded.output_tokens),
-                thinking_tokens = MAX(model_usage.thinking_tokens, excluded.thinking_tokens),
-                turns = MAX(model_usage.turns, excluded.turns),
+            INSERT INTO model_window_usage
+                (provider_id, window_key, period_key, model, input_tokens, cache_read_tokens, output_tokens, thinking_tokens, turns, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(provider_id, window_key, period_key, model) DO UPDATE SET
+                input_tokens = MAX(model_window_usage.input_tokens, excluded.input_tokens),
+                cache_read_tokens = MAX(model_window_usage.cache_read_tokens, excluded.cache_read_tokens),
+                output_tokens = MAX(model_window_usage.output_tokens, excluded.output_tokens),
+                thinking_tokens = MAX(model_window_usage.thinking_tokens, excluded.thinking_tokens),
+                turns = MAX(model_window_usage.turns, excluded.turns),
                 updated_at = excluded.updated_at;
             """
             var modelStmt: OpaquePointer?
@@ -436,24 +451,25 @@ public final class HistoryStore: @unchecked Sendable {
             }
             defer { sqlite3_finalize(modelStmt) }
 
-            let windowPairs: [(String, [ModelTokenUsage])] = [
-                ("today", summary.byModelToday),
-                ("7d", summary.byModel7Days),
-                ("all", summary.byModelAllTime)
+            let windowPairs: [(String, String, [ModelTokenUsage])] = [
+                ("today", todayKey, summary.byModelToday),
+                ("7d", todayKey, summary.byModel7Days),
+                ("all", "all", summary.byModelAllTime)
             ]
-            for (windowKey, models) in windowPairs {
+            for (windowKey, periodKey, models) in windowPairs {
                 for m in models {
                     sqlite3_reset(modelStmt)
                     sqlite3_clear_bindings(modelStmt)
                     sqlite3_bind_text(modelStmt, 1, providerId, -1, sqliteTransient)
                     sqlite3_bind_text(modelStmt, 2, windowKey, -1, sqliteTransient)
-                    sqlite3_bind_text(modelStmt, 3, m.model, -1, sqliteTransient)
-                    sqlite3_bind_int64(modelStmt, 4, max(0, m.counts.input))
-                    sqlite3_bind_int64(modelStmt, 5, max(0, m.counts.cacheRead))
-                    sqlite3_bind_int64(modelStmt, 6, max(0, m.counts.output))
-                    sqlite3_bind_int64(modelStmt, 7, max(0, m.counts.thinking))
-                    sqlite3_bind_int64(modelStmt, 8, Int64(max(0, m.counts.turns)))
-                    sqlite3_bind_double(modelStmt, 9, nowSec)
+                    sqlite3_bind_text(modelStmt, 3, periodKey, -1, sqliteTransient)
+                    sqlite3_bind_text(modelStmt, 4, m.model, -1, sqliteTransient)
+                    sqlite3_bind_int64(modelStmt, 5, max(0, m.counts.input))
+                    sqlite3_bind_int64(modelStmt, 6, max(0, m.counts.cacheRead))
+                    sqlite3_bind_int64(modelStmt, 7, max(0, m.counts.output))
+                    sqlite3_bind_int64(modelStmt, 8, max(0, m.counts.thinking))
+                    sqlite3_bind_int64(modelStmt, 9, Int64(max(0, m.counts.turns)))
+                    sqlite3_bind_double(modelStmt, 10, nowSec)
                     if sqlite3_step(modelStmt) != SQLITE_DONE {
                         throw HistoryStoreError.stepFailed(String(cString: sqlite3_errmsg(db)))
                     }
@@ -599,9 +615,10 @@ public final class HistoryStore: @unchecked Sendable {
         )
 
         let recentSessions = try queryRecentSessions(db: db, providerId: providerId, limit: 15)
-        let byModelToday = try queryModels(db: db, providerId: providerId, windowKey: "today")
-        let byModel7Days = try queryModels(db: db, providerId: providerId, windowKey: "7d")
-        let byModelAllTime = try queryModels(db: db, providerId: providerId, windowKey: "all")
+        let totalSessionCount = try querySessionCount(db: db, providerId: providerId)
+        let byModelToday = try queryModels(db: db, providerId: providerId, windowKey: "today", periodKey: todayKey)
+        let byModel7Days = try queryModels(db: db, providerId: providerId, windowKey: "7d", periodKey: todayKey)
+        let byModelAllTime = try queryModels(db: db, providerId: providerId, windowKey: "all", periodKey: "all")
 
         return TokenSummary(
             today: todayCounts,
@@ -612,7 +629,7 @@ public final class HistoryStore: @unchecked Sendable {
             byModelAllTime: byModelAllTime,
             daily7Days: daily7Days,
             recentSessions: recentSessions,
-            scannedFiles: recentSessions.count,
+            scannedFiles: totalSessionCount,
             skippedMalformedLines: 0,
             scanDurationMs: 0,
             scannedAt: now
@@ -672,19 +689,35 @@ public final class HistoryStore: @unchecked Sendable {
         return result
     }
 
-    private func queryModels(db: OpaquePointer, providerId: String?, windowKey: String) throws -> [ModelTokenUsage] {
+    private func querySessionCount(db: OpaquePointer, providerId: String?) throws -> Int {
+        let sql = providerId == nil
+            ? "SELECT COUNT(*) FROM session_usage;"
+            : "SELECT COUNT(*) FROM session_usage WHERE provider_id = ?;"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+            throw HistoryStoreError.prepareFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        defer { sqlite3_finalize(stmt) }
+        if let providerId {
+            sqlite3_bind_text(stmt, 1, providerId, -1, sqliteTransient)
+        }
+        guard sqlite3_step(stmt) == SQLITE_ROW else { return 0 }
+        return Int(sqlite3_column_int64(stmt, 0))
+    }
+
+    private func queryModels(db: OpaquePointer, providerId: String?, windowKey: String, periodKey: String) throws -> [ModelTokenUsage] {
         let sql = providerId == nil
             ? """
               SELECT model, SUM(input_tokens), SUM(cache_read_tokens), SUM(output_tokens), SUM(thinking_tokens), SUM(turns)
-              FROM model_usage
-              WHERE window_key = ?
+              FROM model_window_usage
+              WHERE window_key = ? AND period_key = ?
               GROUP BY model
               ORDER BY SUM(input_tokens + cache_read_tokens + output_tokens + thinking_tokens) DESC;
               """
             : """
               SELECT model, input_tokens, cache_read_tokens, output_tokens, thinking_tokens, turns
-              FROM model_usage
-              WHERE provider_id = ? AND window_key = ?
+              FROM model_window_usage
+              WHERE provider_id = ? AND window_key = ? AND period_key = ?
               ORDER BY (input_tokens + cache_read_tokens + output_tokens + thinking_tokens) DESC;
               """
         var stmt: OpaquePointer?
@@ -695,8 +728,10 @@ public final class HistoryStore: @unchecked Sendable {
         if let providerId {
             sqlite3_bind_text(stmt, 1, providerId, -1, sqliteTransient)
             sqlite3_bind_text(stmt, 2, windowKey, -1, sqliteTransient)
+            sqlite3_bind_text(stmt, 3, periodKey, -1, sqliteTransient)
         } else {
             sqlite3_bind_text(stmt, 1, windowKey, -1, sqliteTransient)
+            sqlite3_bind_text(stmt, 2, periodKey, -1, sqliteTransient)
         }
 
         var result: [ModelTokenUsage] = []

@@ -38,6 +38,13 @@ struct PopoverView: View {
 
                 if uiState.showingSettings {
                     settingsView
+                } else if enableScroll {
+                    ScrollView(.vertical, showsIndicators: true) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            dashboardView
+                        }
+                    }
+                    .frame(maxHeight: 540)
                 } else {
                     dashboardView
                 }
@@ -126,9 +133,25 @@ struct PopoverView: View {
         }
     }
 
+    private var activeSnapshot: ProviderSnapshot? {
+        store.snapshot(for: prefs.selectedProvider)
+    }
+
+    private var activeSupportsQuota: Bool {
+        activeSnapshot?.capabilities.supportsQuota ?? (prefs.selectedProvider == .all || prefs.selectedProvider == .antigravity)
+    }
+
+    private var activeQuota: QuotaSnapshot? {
+        activeSupportsQuota ? (activeSnapshot?.quota ?? store.quota) : nil
+    }
+
+    private var activeQuotaError: String? {
+        activeSupportsQuota ? (activeSnapshot?.quotaError ?? store.quotaError) : nil
+    }
+
     private var statusDotColor: Color {
-        if store.quotaError != nil { return palette.danger }
-        if LowQuotaBadge.shouldShowWarning(snapshot: store.quota, enabled: prefs.showLowQuotaBadge) {
+        if activeQuotaError != nil { return palette.danger }
+        if activeSupportsQuota && LowQuotaBadge.shouldShowWarning(snapshot: activeQuota, enabled: prefs.showLowQuotaBadge) {
             return palette.danger
         }
         if store.isRefreshing { return palette.accent }
@@ -169,15 +192,22 @@ struct PopoverView: View {
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
     }
 
+    private var activeHistoryBucketId: String {
+        switch prefs.quotaTarget {
+        case .gemini5h, .lowest: return "gemini-5h"
+        case .claude5h: return "3p-5h"
+        }
+    }
+
     @ViewBuilder
     private var dashboardView: some View {
         providerSwitcherBar
 
-        if prefs.selectedProvider == .all || prefs.selectedProvider == .antigravity {
-            if let err = store.quotaError {
-                let bannerTitle = store.quota == nil
+        if activeSupportsQuota {
+            if let err = activeQuotaError {
+                let bannerTitle = activeQuota == nil
                     ? "Quota unavailable"
-                    : "Quota refresh failed · cached \(formattedTime(store.quota?.fetchedAt))"
+                    : "Quota refresh failed · cached \(formattedTime(activeQuota?.fetchedAt))"
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 12))
@@ -198,7 +228,7 @@ struct PopoverView: View {
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.danger.opacity(0.35), lineWidth: 1))
             }
 
-            if let quota = store.quota {
+            if let quota = activeQuota {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(quota.groups) { group in
@@ -207,13 +237,13 @@ struct PopoverView: View {
                     }
                 }
                 if prefs.showQuotaHistory {
-                    QuotaHistoryView(points: store.quotaHistory, palette: palette)
+                    QuotaHistoryView(points: store.quotaHistory, bucketId: activeHistoryBucketId, palette: palette)
                 }
-            } else if store.quotaError == nil {
+            } else if activeQuotaError == nil {
                 HStack(spacing: 8) {
                     ProgressView()
                         .controlSize(.small)
-                    Text("Fetching Antigravity quota...")
+                    Text("Fetching quota...")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(palette.mute)
                 }
@@ -221,8 +251,8 @@ struct PopoverView: View {
                 .padding(10)
                 .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
             }
-        } else {
-            providerStatusCard(for: prefs.selectedProvider)
+        } else if let caps = activeSnapshot?.capabilities {
+            providerStatusCard(capabilities: caps)
         }
 
         tokensCard
@@ -245,12 +275,10 @@ struct PopoverView: View {
         }
     }
 
-    private func providerStatusCard(for scope: ProviderScope) -> some View {
-        let isAlpha = scope.isAlpha
-        let title = isAlpha ? "CLAUDE CODE · ALPHA" : "OPENCODE · LOCAL DB"
-        let detail = isAlpha
-            ? "Alpha mode: no quota plan API available. Tracking local ~/.claude/projects transcripts in SQLite history."
-            : "Reading ~/.local/share/opencode/opencode.db read-only. No quota plan configured."
+    private func providerStatusCard(capabilities: ProviderCapabilities) -> some View {
+        let isAlpha = capabilities.isAlpha
+        let title = "\(capabilities.displayName.uppercased())\(isAlpha ? " · ALPHA" : " · LOCAL")"
+        let detail = capabilities.statusNote ?? "Local usage tracking only."
         return HStack(alignment: .top, spacing: 8) {
             Image(systemName: isAlpha ? "flask.fill" : "cylinder.split.1x2")
                 .font(.system(size: 12))
@@ -503,14 +531,18 @@ struct PopoverView: View {
     }
 
     private func copyHistoryExportJSON() {
-        guard let historyStore = try? HistoryStore(),
-              let data = try? HistoryExporter.exportJSON(store: historyStore),
-              let json = String(data: data, encoding: .utf8) else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(json, forType: .string)
-        uiState.copiedHistory = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            uiState.copiedHistory = false
+        Task.detached(priority: .userInitiated) {
+            guard let historyStore = try? HistoryStore(),
+                  let data = try? HistoryExporter.exportJSON(store: historyStore),
+                  let json = String(data: data, encoding: .utf8) else { return }
+            await MainActor.run {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(json, forType: .string)
+                uiState.copiedHistory = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    uiState.copiedHistory = false
+                }
+            }
         }
     }
 
@@ -582,7 +614,7 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 if !uiState.showingSettings {
-                    let updatedStr = store.quota.map { " · \(formattedTime($0.fetchedAt))" } ?? ""
+                    let updatedStr = activeQuota.map { " · \(formattedTime($0.fetchedAt))" } ?? ""
                     let sessionWord = activeSummary.scannedFiles == 1 ? "session" : "sessions"
                     Text("\(activeSummary.scannedFiles) \(sessionWord) · \(String(format: "%.0f", activeSummary.scanDurationMs))ms\(updatedStr)")
                         .font(.system(size: 10, design: .monospaced))
@@ -614,7 +646,7 @@ struct PopoverView: View {
 
     private func copySummaryToClipboard() {
         var lines: [String] = ["Vista — \(prefs.selectedProvider.fullName) Status"]
-        if let quota = store.quota {
+        if let quota = activeQuota {
             for g in quota.groups {
                 let buckets = g.buckets.map { "\($0.window): \($0.remainingPercent)%" }.joined(separator: ", ")
                 lines.append("\(g.name): \(buckets)")

@@ -37,6 +37,10 @@ private struct OpenCodeMessageData: Decodable {
     let time: TimeInfo?
 }
 
+private struct OpenCodeModelJSON: Decodable {
+    let id: String?
+}
+
 public final class OpenCodeProvider: UsageProvider, @unchecked Sendable {
     public let providerId: ProviderID = .opencode
     public let capabilities = ProviderCapabilities(
@@ -44,7 +48,7 @@ public final class OpenCodeProvider: UsageProvider, @unchecked Sendable {
         shortLabel: "OC",
         supportsQuota: false,
         isAlpha: false,
-        statusNote: "Local opencode.db · No quota plan"
+        statusNote: "Reading ~/.local/share/opencode/opencode.db read-only. No quota plan configured."
     )
 
     public let databaseURL: URL
@@ -81,8 +85,12 @@ public final class OpenCodeProvider: UsageProvider, @unchecked Sendable {
             ))
         }
 
+        // Use immutable=1 URI mode so SQLite never creates or touches -shm/-wal on external DBs
+        let encodedPath = databaseURL.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? databaseURL.path
+        let uriString = "file://\(encodedPath)?mode=ro&immutable=1"
+
         var db: OpaquePointer?
-        let rc = sqlite3_open_v2(databaseURL.path, &db, SQLITE_OPEN_READONLY, nil)
+        let rc = sqlite3_open_v2(uriString, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil)
         guard rc == SQLITE_OK, let db else {
             let msg = db.flatMap { String(cString: sqlite3_errmsg($0)) } ?? "sqlite3_open_v2 code \(rc)"
             if let db { sqlite3_close(db) }
@@ -106,104 +114,116 @@ public final class OpenCodeProvider: UsageProvider, @unchecked Sendable {
         var sessionBuckets: [String: TokenCounts] = [:]
         var sessionModels: [String: [String: Int64]] = [:]
         var sessionLastMod: [String: Date] = [:]
+        var sessionTitles: [String: String] = [:]
 
         var skippedMalformed = 0
         var scannedRows = 0
+        let decoder = JSONDecoder()
 
-        let msgSQL = """
-        SELECT session_id, time_created, data
-        FROM message
-        WHERE data LIKE '%"tokens"%'
-        ORDER BY time_created DESC
-        LIMIT 50000;
-        """
-        var msgStmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, msgSQL, -1, &msgStmt, nil) == SQLITE_OK, let msgStmt {
-            defer { sqlite3_finalize(msgStmt) }
-            let decoder = JSONDecoder()
+        // 1. Scan message + session_message tables when present
+        for tableName in ["message", "session_message"] {
+            let msgSQL = """
+            SELECT session_id, time_created, data
+            FROM \(tableName)
+            WHERE data LIKE '%"tokens"%'
+            ORDER BY time_created DESC
+            LIMIT 50000;
+            """
+            var msgStmt: OpaquePointer?
+            if sqlite3_prepare_v2(db, msgSQL, -1, &msgStmt, nil) == SQLITE_OK, let msgStmt {
+                defer { sqlite3_finalize(msgStmt) }
+                while sqlite3_step(msgStmt) == SQLITE_ROW {
+                    scannedRows += 1
+                    let sessionId = sqlite3_column_text(msgStmt, 0).map { String(cString: $0) } ?? "unknown"
+                    let timeCreatedMs = sqlite3_column_int64(msgStmt, 1)
+                    guard let dataPtr = sqlite3_column_text(msgStmt, 2) else { continue }
+                    let jsonStr = String(cString: dataPtr)
+                    guard let jsonData = jsonStr.data(using: .utf8),
+                          let parsed = try? decoder.decode(OpenCodeMessageData.self, from: jsonData) else {
+                        skippedMalformed += 1
+                        continue
+                    }
+                    guard let tok = parsed.tokens else { continue }
+                    let counts = TokenCounts(
+                        input: tok.input ?? 0,
+                        cacheRead: tok.cache?.read ?? 0,
+                        output: tok.output ?? 0,
+                        thinking: tok.reasoning ?? 0,
+                        turns: 1
+                    )
+                    guard counts.total > 0 else { continue }
 
-            while sqlite3_step(msgStmt) == SQLITE_ROW {
-                scannedRows += 1
-                let sessionId = sqlite3_column_text(msgStmt, 0).map { String(cString: $0) } ?? "unknown"
-                let timeCreatedMs = sqlite3_column_int64(msgStmt, 1)
-                guard let dataPtr = sqlite3_column_text(msgStmt, 2) else { continue }
-                let jsonStr = String(cString: dataPtr)
-                guard let jsonData = jsonStr.data(using: .utf8),
-                      let parsed = try? decoder.decode(OpenCodeMessageData.self, from: jsonData) else {
-                    skippedMalformed += 1
-                    continue
-                }
-                guard let tok = parsed.tokens else { continue }
-                let counts = TokenCounts(
-                    input: tok.input ?? 0,
-                    cacheRead: tok.cache?.read ?? 0,
-                    output: tok.output ?? 0,
-                    thinking: tok.reasoning ?? 0,
-                    turns: 1
-                )
-                guard counts.total > 0 else { continue }
+                    let effectiveMs = parsed.time?.created ?? timeCreatedMs
+                    let ts = Date(timeIntervalSince1970: Double(effectiveMs) / 1000.0)
+                    let model = (parsed.modelID?.isEmpty == false ? parsed.modelID! : "opencode-unknown")
 
-                let effectiveMs = parsed.time?.created ?? timeCreatedMs
-                let ts = Date(timeIntervalSince1970: Double(effectiveMs) / 1000.0)
-                let model = (parsed.modelID?.isEmpty == false ? parsed.modelID! : "opencode-unknown")
+                    allTimeCounts.add(counts)
+                    modelAllTime[model, default: TokenCounts()].add(counts)
+                    sessionBuckets[sessionId, default: TokenCounts()].add(counts)
+                    sessionModels[sessionId, default: [:]][model, default: 0] += counts.total
+                    if let prev = sessionLastMod[sessionId] {
+                        if ts > prev { sessionLastMod[sessionId] = ts }
+                    } else {
+                        sessionLastMod[sessionId] = ts
+                    }
 
-                allTimeCounts.add(counts)
-                modelAllTime[model, default: TokenCounts()].add(counts)
-
-                sessionBuckets[sessionId, default: TokenCounts()].add(counts)
-                sessionModels[sessionId, default: [:]][model, default: 0] += counts.total
-                if let prev = sessionLastMod[sessionId] {
-                    if ts > prev { sessionLastMod[sessionId] = ts }
-                } else {
-                    sessionLastMod[sessionId] = ts
-                }
-
-                if ts >= startToday {
-                    todayCounts.add(counts)
-                    modelToday[model, default: TokenCounts()].add(counts)
-                }
-                if ts >= sevenDaysAgo {
-                    sevenDaysCounts.add(counts)
-                    model7Days[model, default: TokenCounts()].add(counts)
-                    let dayStart = cal.startOfDay(for: ts)
-                    dailyBuckets[dayStart, default: TokenCounts()].add(counts)
+                    if ts >= startToday {
+                        todayCounts.add(counts)
+                        modelToday[model, default: TokenCounts()].add(counts)
+                    }
+                    if ts >= sevenDaysAgo {
+                        sevenDaysCounts.add(counts)
+                        model7Days[model, default: TokenCounts()].add(counts)
+                        dailyBuckets[cal.startOfDay(for: ts), default: TokenCounts()].add(counts)
+                    }
                 }
             }
         }
 
-        // Load session titles and fallback session-level totals if message tokens were empty
-        var sessionTitles: [String: String] = [:]
-        let sessSQL = """
-        SELECT id, title, model, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, time_updated
-        FROM session
-        ORDER BY time_updated DESC
-        LIMIT 200;
-        """
-        var sessStmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sessSQL, -1, &sessStmt, nil) == SQLITE_OK, let sessStmt {
-            defer { sqlite3_finalize(sessStmt) }
-            while sqlite3_step(sessStmt) == SQLITE_ROW {
-                guard let idPtr = sqlite3_column_text(sessStmt, 0) else { continue }
-                let sid = String(cString: idPtr)
-                let title = sqlite3_column_text(sessStmt, 1).map { String(cString: $0) } ?? sid
-                sessionTitles[sid] = title.isEmpty ? sid : title
+        // 2. Scan session and session_v2 tables for titles, models, and session-level token totals
+        for sessTable in ["session", "session_v2"] {
+            let sessSQL = """
+            SELECT id, title, model, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, time_updated
+            FROM \(sessTable)
+            ORDER BY time_updated DESC
+            LIMIT 500;
+            """
+            var sessStmt: OpaquePointer?
+            if sqlite3_prepare_v2(db, sessSQL, -1, &sessStmt, nil) == SQLITE_OK, let sessStmt {
+                defer { sqlite3_finalize(sessStmt) }
+                while sqlite3_step(sessStmt) == SQLITE_ROW {
+                    guard let idPtr = sqlite3_column_text(sessStmt, 0) else { continue }
+                    let sid = String(cString: idPtr)
+                    let title = sqlite3_column_text(sessStmt, 1).map { String(cString: $0) } ?? sid
+                    sessionTitles[sid] = title.isEmpty ? sid : title
 
-                if sessionBuckets[sid] == nil {
-                    let sIn = sqlite3_column_int64(sessStmt, 3)
-                    let sOut = sqlite3_column_int64(sessStmt, 4)
-                    let sReas = sqlite3_column_int64(sessStmt, 5)
-                    let sCache = sqlite3_column_int64(sessStmt, 6)
-                    let updatedMs = sqlite3_column_int64(sessStmt, 7)
-                    let c = TokenCounts(input: sIn, cacheRead: sCache, output: sOut, thinking: sReas, turns: 1)
-                    if c.total > 0 {
-                        let ts = Date(timeIntervalSince1970: Double(updatedMs) / 1000.0)
-                        sessionBuckets[sid] = c
-                        sessionLastMod[sid] = ts
-                        allTimeCounts.add(c)
-                        if ts >= startToday { todayCounts.add(c) }
-                        if ts >= sevenDaysAgo {
-                            sevenDaysCounts.add(c)
-                            dailyBuckets[cal.startOfDay(for: ts), default: TokenCounts()].add(c)
+                    let rawModel = sqlite3_column_text(sessStmt, 2).map { String(cString: $0) }
+                    let model = Self.parseModelName(rawModel, decoder: decoder) ?? "opencode"
+
+                    if sessionBuckets[sid] == nil {
+                        let sIn = sqlite3_column_int64(sessStmt, 3)
+                        let sOut = sqlite3_column_int64(sessStmt, 4)
+                        let sReas = sqlite3_column_int64(sessStmt, 5)
+                        let sCache = sqlite3_column_int64(sessStmt, 6)
+                        let updatedMs = sqlite3_column_int64(sessStmt, 7)
+                        let c = TokenCounts(input: sIn, cacheRead: sCache, output: sOut, thinking: sReas, turns: 1)
+                        if c.total > 0 {
+                            scannedRows += 1
+                            let ts = Date(timeIntervalSince1970: Double(updatedMs) / 1000.0)
+                            sessionBuckets[sid] = c
+                            sessionModels[sid, default: [:]][model, default: 0] += c.total
+                            sessionLastMod[sid] = ts
+                            allTimeCounts.add(c)
+                            modelAllTime[model, default: TokenCounts()].add(c)
+                            if ts >= startToday {
+                                todayCounts.add(c)
+                                modelToday[model, default: TokenCounts()].add(c)
+                            }
+                            if ts >= sevenDaysAgo {
+                                sevenDaysCounts.add(c)
+                                model7Days[model, default: TokenCounts()].add(c)
+                                dailyBuckets[cal.startOfDay(for: ts), default: TokenCounts()].add(c)
+                            }
                         }
                     }
                 }
@@ -245,11 +265,23 @@ public final class OpenCodeProvider: UsageProvider, @unchecked Sendable {
             byModelAllTime: Self.sortedModels(modelAllTime),
             daily7Days: daily7Days,
             recentSessions: recentSessions,
-            scannedFiles: scannedRows > 0 ? 1 : 0,
+            scannedFiles: sessionBuckets.count,
             skippedMalformedLines: skippedMalformed,
             scanDurationMs: elapsedMs,
             scannedAt: now
         ))
+    }
+
+    private static func parseModelName(_ raw: String?, decoder: JSONDecoder) -> String? {
+        guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return nil
+        }
+        if raw.hasPrefix("{"), let data = raw.data(using: .utf8),
+           let parsed = try? decoder.decode(OpenCodeModelJSON.self, from: data),
+           let id = parsed.id, !id.isEmpty {
+            return id
+        }
+        return raw
     }
 
     private static func sortedModels(_ dict: [String: TokenCounts]) -> [ModelTokenUsage] {

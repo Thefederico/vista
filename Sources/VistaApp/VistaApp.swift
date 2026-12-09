@@ -128,6 +128,27 @@ struct VistaMain {
                 )
             }
 
+            let ocDaily: [DailyTokenPoint] = (0..<7).reversed().map { offset in
+                let day = cal.date(byAdding: .day, value: -offset, to: startToday) ?? startToday
+                let totals: [Int64] = [900_000, 1_400_000, 620_000, 1_900_000, 1_100_000, 661_000, 1_839_000]
+                let idx = 6 - offset
+                return DailyTokenPoint(
+                    dayStart: day,
+                    label: dayFmt.string(from: day),
+                    counts: TokenCounts(input: totals[idx] * 7 / 10, cacheRead: totals[idx] * 2 / 10, output: totals[idx] / 10, turns: 12)
+                )
+            }
+            let ccDaily: [DailyTokenPoint] = (0..<7).reversed().map { offset in
+                let day = cal.date(byAdding: .day, value: -offset, to: startToday) ?? startToday
+                let totals: [Int64] = [310_000, 640_000, 420_000, 810_000, 520_000, 640_000, 570_000]
+                let idx = 6 - offset
+                return DailyTokenPoint(
+                    dayStart: day,
+                    label: dayFmt.string(from: day),
+                    counts: TokenCounts(input: totals[idx] * 7 / 10, cacheRead: totals[idx] * 2 / 10, output: totals[idx] / 10, turns: 6)
+                )
+            }
+
             let ocTokens = TokenSummary(
                 today: TokenCounts(input: 1_240_000, cacheRead: 320_000, output: 195_000, thinking: 84_000, turns: 18),
                 last7Days: TokenCounts(input: 8_420_000, cacheRead: 2_100_000, output: 1_120_000, thinking: 420_000, turns: 112),
@@ -135,11 +156,11 @@ struct VistaMain {
                 byModelToday: [ModelTokenUsage(model: "qwen3.5_9b", counts: TokenCounts(input: 1_240_000, cacheRead: 320_000, output: 195_000, thinking: 84_000, turns: 18))],
                 byModel7Days: [],
                 byModelAllTime: [],
-                daily7Days: sampleDaily,
+                daily7Days: ocDaily,
                 recentSessions: [
                     SessionTokenUsage(conversationId: "oc-1", title: "SQLite WAL reader audit", lastModified: now.addingTimeInterval(-600), counts: TokenCounts(input: 820_000, output: 110_000, turns: 11), primaryModel: "qwen3.5_9b")
                 ],
-                scannedFiles: 1,
+                scannedFiles: 4,
                 skippedMalformedLines: 0,
                 scanDurationMs: 14.3,
                 scannedAt: now
@@ -151,7 +172,7 @@ struct VistaMain {
                 byModelToday: [ModelTokenUsage(model: "claude-sonnet-4", counts: TokenCounts(input: 410_000, cacheRead: 92_000, output: 68_000, turns: 7))],
                 byModel7Days: [],
                 byModelAllTime: [],
-                daily7Days: sampleDaily,
+                daily7Days: ccDaily,
                 recentSessions: [
                     SessionTokenUsage(conversationId: "cc-1", title: "Store metadata refactor", lastModified: now.addingTimeInterval(-1800), counts: TokenCounts(input: 410_000, output: 68_000, turns: 7), primaryModel: "claude-sonnet-4")
                 ],
@@ -165,7 +186,36 @@ struct VistaMain {
                 .opencode: ProviderSnapshot(providerId: .opencode, capabilities: OpenCodeProvider().capabilities, quota: nil, quotaError: nil, tokens: ocTokens, scanError: nil),
                 .claudeCode: ProviderSnapshot(providerId: .claudeCode, capabilities: ClaudeCodeProvider().capabilities, quota: nil, quotaError: nil, tokens: ccTokens, scanError: nil)
             ]
-            store.combinedTokens = store.tokens
+
+            var sumToday = store.tokens.today
+            sumToday.add(ocTokens.today)
+            sumToday.add(ccTokens.today)
+            var sum7d = store.tokens.last7Days
+            sum7d.add(ocTokens.last7Days)
+            sum7d.add(ccTokens.last7Days)
+            var sumAll = store.tokens.allTime
+            sumAll.add(ocTokens.allTime)
+            sumAll.add(ccTokens.allTime)
+            let combinedDaily: [DailyTokenPoint] = (0..<7).map { i in
+                var c = sampleDaily[i].counts
+                c.add(ocDaily[i].counts)
+                c.add(ccDaily[i].counts)
+                return DailyTokenPoint(dayStart: sampleDaily[i].dayStart, label: sampleDaily[i].label, counts: c)
+            }
+            store.combinedTokens = TokenSummary(
+                today: sumToday,
+                last7Days: sum7d,
+                allTime: sumAll,
+                byModelToday: store.tokens.byModelToday + ocTokens.byModelToday + ccTokens.byModelToday,
+                byModel7Days: [],
+                byModelAllTime: [],
+                daily7Days: combinedDaily,
+                recentSessions: store.tokens.recentSessions + ocTokens.recentSessions + ccTokens.recentSessions,
+                scannedFiles: store.tokens.scannedFiles + ocTokens.scannedFiles + ccTokens.scannedFiles,
+                skippedMalformedLines: 0,
+                scanDurationMs: store.tokens.scanDurationMs + ocTokens.scanDurationMs + ccTokens.scanDurationMs,
+                scannedAt: now
+            )
         }
 
         let view = PopoverView(store: store, prefs: prefs, initialSettingsOpen: isSettings, enableScroll: false)
@@ -318,10 +368,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(sender)
         } else {
-            let now = Date()
-            let sameDay = Calendar.current.isDate(store.tokens.scannedAt, inSameDayAs: now)
-            if !sameDay || now.timeIntervalSince(store.tokens.scannedAt) > 30 {
-                store.refreshTokensOnly()
+            if prefs.refreshInterval != .manual {
+                let now = Date()
+                let sameDay = Calendar.current.isDate(store.tokens.scannedAt, inSameDayAs: now)
+                if !sameDay || now.timeIntervalSince(store.tokens.scannedAt) > 30 {
+                    store.refreshTokensOnly()
+                }
             }
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
@@ -399,12 +451,30 @@ final class VistaStore: ObservableObject {
 
         Task.detached(priority: .userInitiated) { [registry] in
             let snapshots = await registry.refreshAll()
-            let combined = await registry.loadCombinedTokens()
-            let history = await registry.loadQuotaHistory(providerId: .antigravity, limit: 24)
+            let combinedRaw = await registry.loadCombinedTokens()
+            let history = await registry.loadQuotaHistory(providerId: .antigravity, bucketId: nil, limit: 80)
             var byProvider: [ProviderID: ProviderSnapshot] = [:]
+            var totalSessions = 0
+            var totalMs = 0.0
             for snap in snapshots {
                 byProvider[snap.providerId] = snap
+                totalSessions += snap.tokens.scannedFiles
+                totalMs += snap.tokens.scanDurationMs
             }
+            let combined = TokenSummary(
+                today: combinedRaw.today,
+                last7Days: combinedRaw.last7Days,
+                allTime: combinedRaw.allTime,
+                byModelToday: combinedRaw.byModelToday,
+                byModel7Days: combinedRaw.byModel7Days,
+                byModelAllTime: combinedRaw.byModelAllTime,
+                daily7Days: combinedRaw.daily7Days,
+                recentSessions: combinedRaw.recentSessions,
+                scannedFiles: max(combinedRaw.scannedFiles, totalSessions),
+                skippedMalformedLines: combinedRaw.skippedMalformedLines,
+                scanDurationMs: totalMs,
+                scannedAt: combinedRaw.scannedAt
+            )
             let agy = byProvider[.antigravity]
 
             await MainActor.run {

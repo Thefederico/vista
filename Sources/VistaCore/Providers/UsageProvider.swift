@@ -152,7 +152,7 @@ public actor ProviderRegistry {
         (try? historyStore?.loadTokenSummary(providerId: nil, now: now)) ?? .empty
     }
 
-    public func loadQuotaHistory(providerId: ProviderID, limit: Int = 40) -> [QuotaHistoryPoint] {
-        (try? historyStore?.loadQuotaHistory(providerId: providerId.rawValue, limit: limit)) ?? []
+    public func loadQuotaHistory(providerId: ProviderID, bucketId: String? = nil, limit: Int = 40) -> [QuotaHistoryPoint] {
+        (try? historyStore?.loadQuotaHistory(providerId: providerId.rawValue, bucketId: bucketId, limit: limit)) ?? []
     }
 }

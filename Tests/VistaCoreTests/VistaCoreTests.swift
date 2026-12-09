@@ -26,9 +26,10 @@ struct VistaTestRunner {
         testOpenCodeProviderPlantedAndMissing()
         testClaudeCodeProviderAlphaPlantedAndMalformed()
         testProviderScopeMetadata()
+        testHistoryStoreCombinedAndExporter()
 
         if failures == 0 {
-            print("ALL 11 TEST SUITES PASSED (0 failures)")
+            print("ALL 12 TEST SUITES PASSED (0 failures)")
             exit(0)
         } else {
             print("\(failures) ASSERTION(S) FAILED")
@@ -334,6 +335,16 @@ struct VistaTestRunner {
                 tokens_cache_read INTEGER DEFAULT 0,
                 time_updated INTEGER NOT NULL
             );
+            CREATE TABLE session_v2 (
+                id TEXT PRIMARY KEY,
+                title TEXT,
+                model TEXT,
+                tokens_input INTEGER DEFAULT 0,
+                tokens_output INTEGER DEFAULT 0,
+                tokens_reasoning INTEGER DEFAULT 0,
+                tokens_cache_read INTEGER DEFAULT 0,
+                time_updated INTEGER NOT NULL
+            );
             CREATE TABLE message (
                 id TEXT PRIMARY KEY,
                 session_id TEXT NOT NULL,
@@ -351,6 +362,8 @@ struct VistaTestRunner {
 
             let insertSQL = """
             INSERT INTO session (id, title, model, time_updated) VALUES ('oc-s1', 'OpenCode Audit', 'qwen3.5_9b', \(nowMs));
+            INSERT INTO session_v2 (id, title, model, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, time_updated)
+                VALUES ('oc-v2-1', 'OpenCode V2 Session', '{"id":"glm-4.7"}', 300, 100, 20, 80, \(nowMs));
             INSERT INTO message (id, session_id, time_created, data) VALUES ('m1', 'oc-s1', \(nowMs), '\(msg1)');
             INSERT INTO message (id, session_id, time_created, data) VALUES ('m2', 'oc-s1', \(oldMs), '\(msg2)');
             """
@@ -359,10 +372,11 @@ struct VistaTestRunner {
 
             let provider = OpenCodeProvider(databaseURL: dbURL)
             if case .success(let sum) = provider.scanTokens(now: now) {
-                expect(sum.today.total == 700, "opencode today=700")
-                expect(sum.today.thinking == 50, "opencode reasoning mapped to thinking=50")
-                expect(sum.allTime.total == 1900, "opencode allTime=1900")
-                expect(sum.recentSessions.first?.title == "OpenCode Audit", "opencode session title joined")
+                expect(sum.today.total == 1200, "opencode today=1200 (700 msg + 500 session_v2)")
+                expect(sum.today.thinking == 70, "opencode reasoning mapped to thinking=70")
+                expect(sum.allTime.total == 2400, "opencode allTime=2400")
+                expect(sum.recentSessions.contains(where: { $0.title == "OpenCode Audit" }), "opencode session title joined")
+                expect(sum.recentSessions.contains(where: { $0.title == "OpenCode V2 Session" && $0.primaryModel == "glm-4.7" }), "opencode session_v2 joined")
             } else {
                 expect(false, "planted opencode scan failed")
             }
@@ -419,5 +433,68 @@ struct VistaTestRunner {
         expect(ProviderScope.claudeCode.isAlpha, "ClaudeCode is alpha")
         expect(ProviderScope.all.providerId == nil, "ALL scope has nil providerId")
         print("PASS: testProviderScopeMetadata")
+    }
+
+    static func testHistoryStoreCombinedAndExporter() {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("vista-exp-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: dir) }
+        let dbURL = dir.appendingPathComponent("vista-history.db")
+
+        do {
+            let store = try HistoryStore(databaseURL: dbURL)
+            let now = Date()
+            let startToday = Calendar.current.startOfDay(for: now)
+            let c1 = TokenCounts(input: 500, cacheRead: 100, output: 100, turns: 1)
+            let c2 = TokenCounts(input: 300, cacheRead: 50, output: 50, turns: 1)
+
+            let s1 = TokenSummary(
+                today: c1, last7Days: c1, allTime: c1,
+                byModelToday: [ModelTokenUsage(model: "m-agy", counts: c1)],
+                byModel7Days: [ModelTokenUsage(model: "m-agy", counts: c1)],
+                byModelAllTime: [ModelTokenUsage(model: "m-agy", counts: c1)],
+                daily7Days: [DailyTokenPoint(dayStart: startToday, label: "Today", counts: c1)],
+                recentSessions: [SessionTokenUsage(conversationId: "s1", title: "AGY", lastModified: now, counts: c1, primaryModel: "m-agy")],
+                scannedFiles: 1, skippedMalformedLines: 0, scanDurationMs: 1, scannedAt: now
+            )
+            let s2 = TokenSummary(
+                today: c2, last7Days: c2, allTime: c2,
+                byModelToday: [ModelTokenUsage(model: "m-oc", counts: c2)],
+                byModel7Days: [ModelTokenUsage(model: "m-oc", counts: c2)],
+                byModelAllTime: [ModelTokenUsage(model: "m-oc", counts: c2)],
+                daily7Days: [DailyTokenPoint(dayStart: startToday, label: "Today", counts: c2)],
+                recentSessions: [SessionTokenUsage(conversationId: "s2", title: "OC", lastModified: now, counts: c2, primaryModel: "m-oc")],
+                scannedFiles: 1, skippedMalformedLines: 0, scanDurationMs: 1, scannedAt: now
+            )
+            try store.syncTokenSummary(s1, providerId: ProviderID.antigravity.rawValue, now: now)
+            try store.syncTokenSummary(s2, providerId: ProviderID.opencode.rawValue, now: now)
+
+            let combined = try store.loadTokenSummary(providerId: nil, now: now)
+            expect(combined.today.total == 1100, "combined today = 700 + 400 = 1100")
+            expect(combined.scannedFiles == 2, "combined scannedFiles = 2")
+
+            // Day rollover: tomorrow's byModelToday must be empty (no stale today model leak)
+            let tomorrow = now.addingTimeInterval(86400)
+            let tomorrowCombined = try store.loadTokenSummary(providerId: nil, now: tomorrow)
+            expect(tomorrowCombined.byModelToday.isEmpty, "day rollover clears byModelToday")
+
+            // Bucket-filtered quota history
+            let q = QuotaSnapshot(groups: [
+                QuotaGroup(name: "G", buckets: [
+                    QuotaBucket(id: "gemini-5h", name: "5h", window: "5h", remainingFraction: 0.9),
+                    QuotaBucket(id: "gemini-weekly", name: "wk", window: "weekly", remainingFraction: 0.8)
+                ])
+            ], fetchedAt: now)
+            try store.recordQuotaSnapshot(q, providerId: ProviderID.antigravity.rawValue)
+            let filtered = try store.loadQuotaHistory(providerId: ProviderID.antigravity.rawValue, bucketId: "gemini-5h", limit: 10)
+            expect(filtered.count == 1 && filtered[0].bucketId == "gemini-5h", "bucketId filter works")
+
+            let jsonData = try HistoryExporter.exportJSON(store: store, now: now)
+            let jsonStr = String(data: jsonData, encoding: .utf8) ?? ""
+            expect(jsonStr.contains("m-agy") && jsonStr.contains("m-oc"), "exporter includes all providers")
+        } catch {
+            expect(false, "unexpected error: \(error)")
+        }
+        print("PASS: testHistoryStoreCombinedAndExporter")
     }
 }

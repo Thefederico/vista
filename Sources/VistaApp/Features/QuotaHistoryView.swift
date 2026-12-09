@@ -3,18 +3,26 @@ import VistaCore
 
 struct QuotaHistoryView: View {
     let points: [QuotaHistoryPoint]
+    let bucketId: String
     let palette: VistaPalette
 
-    private var gemini5hPoints: [QuotaHistoryPoint] {
+    private static let timeFormatter: DateFormatter = {
+        let fmt = DateFormatter()
+        fmt.dateStyle = .none
+        fmt.timeStyle = .short
+        return fmt
+    }()
+
+    private var filteredPoints: [QuotaHistoryPoint] {
         points
-            .filter { $0.bucketId == "gemini-5h" }
+            .filter { $0.bucketId == bucketId }
             .sorted { $0.fetchedAt < $1.fetchedAt }
             .suffix(18)
             .map { $0 }
     }
 
     var body: some View {
-        let series = gemini5hPoints
+        let series = filteredPoints
         if !series.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -34,10 +42,11 @@ struct QuotaHistoryView: View {
                         let barColor: Color = pct < 20 ? palette.danger : (pct < 45 ? palette.accent : palette.signal)
                         RoundedRectangle(cornerRadius: 2)
                             .fill(barColor.opacity(0.88))
-                            .frame(maxWidth: .infinity)
+                            .frame(minWidth: 10, maxWidth: 18)
                             .frame(height: max(4, CGFloat(pt.remainingFraction) * 26))
-                            .help("\(pt.bucketName): \(pct)% at \(formattedTime(pt.fetchedAt))")
+                            .help("\(pt.bucketName): \(pct)% at \(Self.timeFormatter.string(from: pt.fetchedAt))")
                     }
+                    Spacer(minLength: 0)
                 }
                 .frame(height: 28, alignment: .bottom)
                 .padding(.horizontal, 4)
@@ -48,12 +57,5 @@ struct QuotaHistoryView: View {
             .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
         }
-    }
-
-    private func formattedTime(_ date: Date) -> String {
-        let fmt = DateFormatter()
-        fmt.dateStyle = .none
-        fmt.timeStyle = .short
-        return fmt.string(from: date)
     }
 }
