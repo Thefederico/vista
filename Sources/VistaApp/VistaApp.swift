@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import VistaCore
 
@@ -12,8 +13,9 @@ struct VistaMain {
         }
         if let idx = args.firstIndex(of: "--render-shot"), idx + 1 < args.count {
             let outPath = args[idx + 1]
+            let variant = args.firstIndex(of: "--variant").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } ?? "instrument"
             MainActor.assumeIsolated {
-                renderShot(to: outPath)
+                renderShot(to: outPath, variant: variant)
             }
             return
         }
@@ -25,38 +27,79 @@ struct VistaMain {
     }
 
     @MainActor
-    static func renderShot(to path: String) {
+    static func renderShot(to path: String, variant: String) {
         let store = VistaStore()
+        let prefs = VistaPreferences(defaults: UserDefaults(suiteName: "vista.shot.\(variant)") ?? .standard)
         let now = Date()
-        store.quota = QuotaSnapshot(
-            groups: [
-                QuotaGroup(name: "Gemini Models", buckets: [
-                    QuotaBucket(id: "gemini-5h", name: "Five Hour Limit", window: "5h", remainingFraction: 0.92, resetTime: now.addingTimeInterval(3 * 3600 + 31 * 60)),
-                    QuotaBucket(id: "gemini-weekly", name: "Weekly Limit", window: "weekly", remainingFraction: 0.91, resetTime: now.addingTimeInterval(5 * 86400 + 9 * 3600))
-                ]),
-                QuotaGroup(name: "Claude and GPT models", buckets: [
-                    QuotaBucket(id: "3p-5h", name: "Five Hour Limit", window: "5h", remainingFraction: 1.0),
-                    QuotaBucket(id: "3p-weekly", name: "Weekly Limit", window: "weekly", remainingFraction: 1.0)
-                ])
-            ],
-            fetchedAt: now
-        )
-        store.tokens = TokenSummary(
-            today: TokenCounts(input: 7_200_000, cacheRead: 2_800_000, output: 512_906, thinking: 0, turns: 42),
-            last7Days: TokenCounts(input: 98_400_000, cacheRead: 51_200_000, output: 7_008_383, thinking: 0, turns: 480),
-            allTime: TokenCounts(input: 310_000_000, cacheRead: 155_000_000, output: 22_318_478, thinking: 0, turns: 1620),
-            byModelToday: [],
-            byModel7Days: [],
-            byModelAllTime: [],
-            daily7Days: [],
-            recentSessions: [],
-            scannedFiles: 71,
-            skippedMalformedLines: 0,
-            scanDurationMs: 112.4,
-            scannedAt: now
-        )
 
-        let view = PopoverRootView(store: store)
+        let isLow = variant == "low-quota"
+        let isEmpty = variant == "empty"
+        let isGlass = variant == "glass"
+        let isSettings = variant == "settings"
+        let isNoExtras = variant == "no-extras"
+
+        prefs.theme = isGlass ? .glass : .instrument
+        prefs.showDailyChart = !isNoExtras
+        prefs.showRecentSessions = !isNoExtras
+
+        if isEmpty {
+            store.quota = nil
+            store.quotaError = "Could not find `agy` CLI in PATH or ~/.local/bin."
+            store.tokens = .empty
+        } else {
+            store.quota = QuotaSnapshot(
+                groups: [
+                    QuotaGroup(name: "Gemini Models", buckets: [
+                        QuotaBucket(id: "gemini-5h", name: "Five Hour Limit", window: "5h", remainingFraction: isLow ? 0.14 : 0.92, resetTime: now.addingTimeInterval(3 * 3600 + 31 * 60)),
+                        QuotaBucket(id: "gemini-weekly", name: "Weekly Limit", window: "weekly", remainingFraction: isLow ? 0.38 : 0.91, resetTime: now.addingTimeInterval(5 * 86400 + 9 * 3600))
+                    ]),
+                    QuotaGroup(name: "Claude and GPT models", buckets: [
+                        QuotaBucket(id: "3p-5h", name: "Five Hour Limit", window: "5h", remainingFraction: 1.0),
+                        QuotaBucket(id: "3p-weekly", name: "Weekly Limit", window: "weekly", remainingFraction: 1.0)
+                    ])
+                ],
+                fetchedAt: now
+            )
+
+            let cal = Calendar.current
+            let startToday = cal.startOfDay(for: now)
+            let dayFmt = DateFormatter()
+            dayFmt.dateFormat = "EEE"
+            let sampleDaily: [DailyTokenPoint] = (0..<7).reversed().map { offset in
+                let day = cal.date(byAdding: .day, value: -offset, to: startToday) ?? startToday
+                let totals: [Int64] = [18_400_000, 31_200_000, 12_500_000, 26_100_000, 41_900_000, 16_000_000, 10_738_199]
+                let idx = 6 - offset
+                return DailyTokenPoint(
+                    dayStart: day,
+                    label: dayFmt.string(from: day),
+                    counts: TokenCounts(input: totals[idx] * 7 / 10, cacheRead: totals[idx] * 2 / 10, output: totals[idx] / 10, turns: 24)
+                )
+            }
+
+            store.tokens = TokenSummary(
+                today: TokenCounts(input: 7_200_000, cacheRead: 2_800_000, output: 738_199, thinking: 120_000, turns: 42),
+                last7Days: TokenCounts(input: 98_400_000, cacheRead: 51_200_000, output: 7_233_676, thinking: 820_000, turns: 480),
+                allTime: TokenCounts(input: 310_000_000, cacheRead: 155_000_000, output: 22_543_771, thinking: 2_400_000, turns: 1620),
+                byModelToday: [
+                    ModelTokenUsage(model: "gemini-4-hydrogen-medium", counts: TokenCounts(input: 5_100_000, cacheRead: 2_100_000, output: 510_000, turns: 28)),
+                    ModelTokenUsage(model: "gemini-4-neon-high", counts: TokenCounts(input: 2_100_000, cacheRead: 700_000, output: 228_199, turns: 14))
+                ],
+                byModel7Days: [],
+                byModelAllTime: [],
+                daily7Days: sampleDaily,
+                recentSessions: [
+                    SessionTokenUsage(conversationId: "demo-1", title: "Menu bar quota visualizer", lastModified: now.addingTimeInterval(-300), counts: TokenCounts(input: 2_400_000, output: 180_000, turns: 12), primaryModel: "gemini-4-hydrogen-medium"),
+                    SessionTokenUsage(conversationId: "demo-2", title: "API latency benchmark", lastModified: now.addingTimeInterval(-3600), counts: TokenCounts(input: 1_900_000, output: 120_000, turns: 9), primaryModel: "gemini-4-neon-high"),
+                    SessionTokenUsage(conversationId: "demo-3", title: "SQLite WAL reader audit", lastModified: now.addingTimeInterval(-9200), counts: TokenCounts(input: 980_000, output: 64_000, turns: 6), primaryModel: "gemini-4-carbon-low")
+                ],
+                scannedFiles: 71,
+                skippedMalformedLines: 0,
+                scanDurationMs: 94.2,
+                scannedAt: now
+            )
+        }
+
+        let view = PopoverView(store: store, prefs: prefs, initialSettingsOpen: isSettings)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2.0
         if let nsImage = renderer.nsImage,
@@ -104,6 +147,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
     private let store = VistaStore()
+    private let prefs = VistaPreferences()
+    private var refreshTimer: Timer?
+    private var cancellables: Set<AnyCancellable> = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -116,15 +162,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let pop = NSPopover()
-        pop.contentSize = NSSize(width: 360, height: 480)
+        pop.contentSize = NSSize(width: 376, height: 540)
         pop.behavior = .transient
-        pop.contentViewController = NSHostingController(rootView: PopoverRootView(store: store))
+        pop.contentViewController = NSHostingController(rootView: PopoverView(store: store, prefs: prefs))
         popover = pop
 
         store.onUpdate = { [weak self] in
             self?.updateStatusButton()
         }
+
+        prefs.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                DispatchQueue.main.async {
+                    self?.updateStatusButton()
+                    self?.rescheduleTimer()
+                }
+            }
+            .store(in: &cancellables)
+
         store.refreshAll()
+        rescheduleTimer()
     }
 
     @objc private func togglePopover(_ sender: AnyObject?) {
@@ -137,14 +195,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func rescheduleTimer() {
+        refreshTimer?.invalidate()
+        refreshTimer = nil
+        let seconds = prefs.refreshInterval.rawValue
+        guard seconds > 0 else { return }
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: TimeInterval(seconds), repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.store.refreshAll()
+            }
+        }
+    }
+
     private func updateStatusButton() {
         guard let button = statusItem?.button else { return }
-        let pct = store.quota?.primaryBucket?.remainingPercent
-        let pctStr = pct.map { "\($0)%" } ?? "—%"
-        let tokStr = VistaFormat.compactTokens(store.tokens.today.total)
-        button.title = " \(pctStr) · \(tokStr)"
-        button.image = StatusBarIconRenderer.render(fraction: store.quota?.primaryBucket?.clampedFraction ?? 1.0)
-        button.imagePosition = .imageLeading
+        let bucket = StatusBarFormatter.selectPrimaryBucket(from: store.quota, target: prefs.quotaTarget)
+        button.title = StatusBarFormatter.statusTitle(
+            mode: prefs.displayMode,
+            bucket: bucket,
+            todayTokens: store.tokens.today.total
+        )
+        let showBadge = LowQuotaBadge.shouldShowWarning(snapshot: store.quota, enabled: prefs.showLowQuotaBadge)
+        button.image = LowQuotaBadge.renderStatusIcon(
+            fraction: bucket?.clampedFraction ?? 1.0,
+            showWarningDot: showBadge
+        )
+        button.imagePosition = prefs.displayMode == .iconOnly ? .imageOnly : .imageLeading
     }
 }
 
@@ -185,158 +261,6 @@ final class VistaStore: ObservableObject {
                     self.onUpdate?()
                 }
             }
-        }
-    }
-}
-
-enum StatusBarIconRenderer {
-    static func render(fraction: Double) -> NSImage {
-        let size = NSSize(width: 16, height: 16)
-        let image = NSImage(size: size, flipped: false) { rect in
-            let center = NSPoint(x: rect.midX, y: rect.midY)
-            let radius: CGFloat = 6.0
-
-            let track = NSBezierPath()
-            track.appendArc(withCenter: center, radius: radius, startAngle: 225, endAngle: -45, clockwise: true)
-            track.lineWidth = 2.0
-            track.lineCapStyle = .round
-            NSColor.labelColor.withAlphaComponent(0.28).setStroke()
-            track.stroke()
-
-            let clamped = min(max(fraction, 0.0), 1.0)
-            if clamped > 0.01 {
-                let sweep = 270.0 * clamped
-                let arc = NSBezierPath()
-                arc.appendArc(withCenter: center, radius: radius, startAngle: 225, endAngle: 225 - sweep, clockwise: true)
-                arc.lineWidth = 2.2
-                arc.lineCapStyle = .round
-                NSColor.labelColor.setStroke()
-                arc.stroke()
-            }
-
-            let dotRect = NSRect(x: center.x - 1.5, y: center.y - 1.5, width: 3, height: 3)
-            NSColor.labelColor.setFill()
-            NSBezierPath(ovalIn: dotRect).fill()
-            return true
-        }
-        image.isTemplate = true
-        return image
-    }
-}
-
-struct PopoverRootView: View {
-    @ObservedObject var store: VistaStore
-
-    private let bg = Color(red: 0.043, green: 0.071, blue: 0.125)      // #0B1220
-    private let panel = Color(red: 0.078, green: 0.133, blue: 0.220)   // #142238
-    private let ink = Color(red: 0.910, green: 0.933, blue: 0.973)     // #E8EEF8
-    private let mute = Color(red: 0.561, green: 0.639, blue: 0.749)    // #8FA3BF
-    private let accent = Color(red: 0.831, green: 0.655, blue: 0.173)  // #D4A72C
-    private let signal = Color(red: 0.290, green: 0.871, blue: 0.502)  // #4ADE80
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("VISTA · ANTIGRAVITY")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .tracking(1.1)
-                    .foregroundStyle(ink)
-                Spacer()
-                Button(action: { store.refreshAll() }) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(accent)
-                }
-                .buttonStyle(.plain)
-            }
-
-            if let err = store.quotaError {
-                Text(err)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color.red)
-            }
-
-            if let quota = store.quota {
-                ForEach(quota.groups) { group in
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(group.name.uppercased())
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                            .tracking(0.8)
-                            .foregroundStyle(mute)
-                        ForEach(group.buckets) { bucket in
-                            HStack {
-                                Text(bucket.window == "5h" ? "5H" : "WK")
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(accent)
-                                    .frame(width: 24, alignment: .leading)
-                                GeometryReader { geo in
-                                    ZStack(alignment: .leading) {
-                                        RoundedRectangle(cornerRadius: 3)
-                                            .fill(bg)
-                                        RoundedRectangle(cornerRadius: 3)
-                                            .fill(bucket.clampedFraction < 0.2 ? Color.red : signal)
-                                            .frame(width: max(4, geo.size.width * bucket.clampedFraction))
-                                    }
-                                }
-                                .frame(height: 8)
-                                Text("\(bucket.remainingPercent)%")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(ink)
-                                    .frame(width: 36, alignment: .trailing)
-                                Text(VistaFormat.countdown(until: bucket.resetTime))
-                                    .font(.system(size: 10, design: .monospaced))
-                                    .foregroundStyle(mute)
-                                    .frame(width: 48, alignment: .trailing)
-                            }
-                        }
-                    }
-                    .padding(10)
-                    .background(panel, in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(ink.opacity(0.08), lineWidth: 1))
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("LOCAL TOKENS")
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .tracking(0.8)
-                    .foregroundStyle(mute)
-                HStack {
-                    metric("TODAY", VistaFormat.compactTokens(store.tokens.today.total))
-                    Spacer()
-                    metric("7 DAYS", VistaFormat.compactTokens(store.tokens.last7Days.total))
-                    Spacer()
-                    metric("ALL TIME", VistaFormat.compactTokens(store.tokens.allTime.total))
-                }
-            }
-            .padding(10)
-            .background(panel, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(ink.opacity(0.08), lineWidth: 1))
-
-            HStack {
-                Text("\(store.tokens.scannedFiles) sessions · \(String(format: "%.0f", store.tokens.scanDurationMs))ms")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(mute)
-                Spacer()
-                Button("Quit") { NSApplication.shared.terminate(nil) }
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(mute)
-                    .buttonStyle(.plain)
-            }
-        }
-        .padding(14)
-        .frame(width: 360)
-        .background(bg)
-    }
-
-    private func metric(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.system(size: 9, weight: .medium, design: .monospaced))
-                .foregroundStyle(mute)
-            Text(value)
-                .font(.system(size: 16, weight: .bold, design: .monospaced))
-                .foregroundStyle(ink)
         }
     }
 }

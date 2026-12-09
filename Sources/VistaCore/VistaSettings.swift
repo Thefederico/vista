@@ -1,0 +1,158 @@
+import Foundation
+
+public enum MenuBarDisplayMode: String, CaseIterable, Codable, Sendable, Identifiable {
+    case quotaAndTokens = "quotaAndTokens"
+    case quotaOnly = "quotaOnly"
+    case tokensOnly = "tokensOnly"
+    case iconOnly = "iconOnly"
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .quotaAndTokens: return "Quota + Tokens"
+        case .quotaOnly: return "Quota only"
+        case .tokensOnly: return "Tokens only"
+        case .iconOnly: return "Icon only"
+        }
+    }
+}
+
+public enum PrimaryQuotaTarget: String, CaseIterable, Codable, Sendable, Identifiable {
+    case gemini5h = "gemini5h"
+    case lowest = "lowest"
+    case claude5h = "claude5h"
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .gemini5h: return "Gemini 5h"
+        case .lowest: return "Lowest bucket"
+        case .claude5h: return "Claude/GPT 5h"
+        }
+    }
+}
+
+public enum VisualTheme: String, CaseIterable, Codable, Sendable, Identifiable {
+    case instrument = "instrument"
+    case glass = "glass"
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .instrument: return "Instrument"
+        case .glass: return "Translucent"
+        }
+    }
+}
+
+public enum RefreshIntervalOption: Int, CaseIterable, Codable, Sendable, Identifiable {
+    case oneMinute = 60
+    case fiveMinutes = 300
+    case fifteenMinutes = 900
+    case manual = 0
+
+    public var id: Int { rawValue }
+
+    public var label: String {
+        switch self {
+        case .oneMinute: return "1m"
+        case .fiveMinutes: return "5m"
+        case .fifteenMinutes: return "15m"
+        case .manual: return "Manual"
+        }
+    }
+}
+
+public enum TokenWindow: String, CaseIterable, Codable, Sendable, Identifiable {
+    case today = "today"
+    case sevenDays = "7d"
+    case allTime = "all"
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .today: return "TODAY"
+        case .sevenDays: return "7 DAYS"
+        case .allTime: return "ALL TIME"
+        }
+    }
+}
+
+public final class VistaPreferences: ObservableObject, @unchecked Sendable {
+    @Published public var displayMode: MenuBarDisplayMode { didSet { save() } }
+    @Published public var quotaTarget: PrimaryQuotaTarget { didSet { save() } }
+    @Published public var theme: VisualTheme { didSet { save() } }
+    @Published public var refreshInterval: RefreshIntervalOption { didSet { save() } }
+    @Published public var selectedWindow: TokenWindow { didSet { save() } }
+    @Published public var showCacheSeparately: Bool { didSet { save() } }
+    @Published public var showDailyChart: Bool { didSet { save() } }
+    @Published public var showRecentSessions: Bool { didSet { save() } }
+    @Published public var showLowQuotaBadge: Bool { didSet { save() } }
+
+    private let defaults: UserDefaults
+    private let prefix = "vista.pref."
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        self.displayMode = defaults.string(forKey: prefix + "displayMode").flatMap(MenuBarDisplayMode.init(rawValue:)) ?? .quotaAndTokens
+        self.quotaTarget = defaults.string(forKey: prefix + "quotaTarget").flatMap(PrimaryQuotaTarget.init(rawValue:)) ?? .gemini5h
+        self.theme = defaults.string(forKey: prefix + "theme").flatMap(VisualTheme.init(rawValue:)) ?? .instrument
+        let rawRefresh = defaults.object(forKey: prefix + "refreshInterval") as? Int
+        self.refreshInterval = rawRefresh.flatMap(RefreshIntervalOption.init(rawValue:)) ?? .fiveMinutes
+        self.selectedWindow = defaults.string(forKey: prefix + "selectedWindow").flatMap(TokenWindow.init(rawValue:)) ?? .today
+        self.showCacheSeparately = defaults.object(forKey: prefix + "showCacheSeparately") as? Bool ?? true
+        self.showDailyChart = defaults.object(forKey: prefix + "showDailyChart") as? Bool ?? true
+        self.showRecentSessions = defaults.object(forKey: prefix + "showRecentSessions") as? Bool ?? true
+        self.showLowQuotaBadge = defaults.object(forKey: prefix + "showLowQuotaBadge") as? Bool ?? true
+    }
+
+    private func save() {
+        defaults.set(displayMode.rawValue, forKey: prefix + "displayMode")
+        defaults.set(quotaTarget.rawValue, forKey: prefix + "quotaTarget")
+        defaults.set(theme.rawValue, forKey: prefix + "theme")
+        defaults.set(refreshInterval.rawValue, forKey: prefix + "refreshInterval")
+        defaults.set(selectedWindow.rawValue, forKey: prefix + "selectedWindow")
+        defaults.set(showCacheSeparately, forKey: prefix + "showCacheSeparately")
+        defaults.set(showDailyChart, forKey: prefix + "showDailyChart")
+        defaults.set(showRecentSessions, forKey: prefix + "showRecentSessions")
+        defaults.set(showLowQuotaBadge, forKey: prefix + "showLowQuotaBadge")
+    }
+}
+
+public enum StatusBarFormatter {
+    public static func selectPrimaryBucket(from snapshot: QuotaSnapshot?, target: PrimaryQuotaTarget) -> QuotaBucket? {
+        guard let snapshot else { return nil }
+        let all = snapshot.groups.flatMap(\.buckets)
+        switch target {
+        case .gemini5h:
+            return all.first(where: { $0.id == "gemini-5h" }) ?? snapshot.primaryBucket
+        case .claude5h:
+            return all.first(where: { $0.id == "3p-5h" }) ?? snapshot.primaryBucket
+        case .lowest:
+            return all.min(by: { $0.clampedFraction < $1.clampedFraction })
+        }
+    }
+
+    public static func statusTitle(
+        mode: MenuBarDisplayMode,
+        bucket: QuotaBucket?,
+        todayTokens: Int64
+    ) -> String {
+        let pctStr = bucket.map { "\($0.remainingPercent)%" } ?? "—%"
+        let tokStr = VistaFormat.compactTokens(todayTokens)
+        switch mode {
+        case .quotaAndTokens:
+            return " \(pctStr) · \(tokStr)"
+        case .quotaOnly:
+            return " \(pctStr)"
+        case .tokensOnly:
+            return " \(tokStr)"
+        case .iconOnly:
+            return ""
+        }
+    }
+}

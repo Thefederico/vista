@@ -1,0 +1,442 @@
+import AppKit
+import SwiftUI
+import VistaCore
+
+@MainActor
+final class PopoverUIState: ObservableObject {
+    @Published var showingSettings: Bool
+    @Published var copiedSummary = false
+    @Published var gaugeSweepProgress: Double = 1.0
+
+    init(initialSettingsOpen: Bool = false) {
+        self.showingSettings = initialSettingsOpen
+    }
+}
+
+struct PopoverView: View {
+    @ObservedObject var store: VistaStore
+    @ObservedObject var prefs: VistaPreferences
+    @ObservedObject private var uiState: PopoverUIState
+
+    private var palette: VistaPalette {
+        VistaPalette.forTheme(prefs.theme)
+    }
+
+    var body: some View {
+        ZStack {
+            if palette.isGlass {
+                Rectangle().fill(.ultraThinMaterial)
+            } else {
+                palette.bg
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                headerBar
+
+                if uiState.showingSettings {
+                    settingsView
+                } else {
+                    dashboardView
+                }
+
+                footerBar
+            }
+            .padding(14)
+        }
+        .frame(width: 376)
+        .onAppear {
+            uiState.gaugeSweepProgress = 0.0
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) {
+                uiState.gaugeSweepProgress = 1.0
+            }
+        }
+    }
+
+    @MainActor
+    init(store: VistaStore, prefs: VistaPreferences, initialSettingsOpen: Bool = false) {
+        self.store = store
+        self.prefs = prefs
+        self.uiState = PopoverUIState(initialSettingsOpen: initialSettingsOpen)
+    }
+
+    private var headerBar: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(statusDotColor)
+                .frame(width: 7, height: 7)
+            Text("VISTA · ANTIGRAVITY")
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .tracking(1.1)
+                .foregroundStyle(palette.ink)
+
+            if LowQuotaBadge.shouldShowWarning(snapshot: store.quota, enabled: prefs.showLowQuotaBadge) {
+                Text("LOW QUOTA")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(palette.danger.opacity(0.2), in: RoundedRectangle(cornerRadius: 3))
+                    .foregroundStyle(palette.danger)
+            }
+
+            Spacer()
+
+            Button(action: copySummaryToClipboard) {
+                Image(systemName: uiState.copiedSummary ? "checkmark" : "doc.on.doc")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(uiState.copiedSummary ? palette.signal : palette.mute)
+                    .frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain)
+            .help("Copy quota & token summary")
+
+            Button(action: { store.refreshAll() }) {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(palette.accent)
+                    .rotationEffect(.degrees(store.isRefreshing ? 360 : 0))
+                    .animation(store.isRefreshing ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default, value: store.isRefreshing)
+                    .frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain)
+            .help("Refresh quota & local transcripts")
+
+            Button(action: { uiState.showingSettings.toggle() }) {
+                Image(systemName: uiState.showingSettings ? "xmark" : "slider.horizontal.3")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(uiState.showingSettings ? palette.accent : palette.mute)
+                    .frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain)
+            .help(uiState.showingSettings ? "Back to dashboard" : "Preferences")
+        }
+    }
+
+    private var statusDotColor: Color {
+        if store.quotaError != nil { return palette.danger }
+        if store.isRefreshing { return palette.accent }
+        return palette.signal
+    }
+
+    @ViewBuilder
+    private var dashboardView: some View {
+        if let err = store.quotaError {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.danger)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Quota unavailable")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.ink)
+                    Text(err)
+                        .font(.system(size: 10))
+                        .foregroundStyle(palette.mute)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+            }
+            .padding(10)
+            .background(palette.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.danger.opacity(0.35), lineWidth: 1))
+        }
+
+        if let quota = store.quota {
+            ForEach(quota.groups) { group in
+                quotaGroupCard(group)
+            }
+        } else if store.quotaError == nil {
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Fetching Antigravity quota...")
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(palette.mute)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
+        }
+
+        tokensCard
+
+        if prefs.showDailyChart {
+            DailyChartView(points: store.tokens.daily7Days, palette: palette)
+        }
+
+        if prefs.showRecentSessions {
+            RecentSessionsView(sessions: store.tokens.recentSessions, palette: palette)
+        }
+    }
+
+    private func quotaGroupCard(_ group: QuotaGroup) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(group.name.uppercased())
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .tracking(0.8)
+                .foregroundStyle(palette.mute)
+
+            ForEach(group.buckets) { bucket in
+                HStack(spacing: 8) {
+                    Text(bucket.window == "5h" ? "5H" : "WK")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .foregroundStyle(palette.accent)
+                        .frame(width: 22, alignment: .leading)
+
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(palette.inset)
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(bucketColor(bucket))
+                                .frame(width: max(4, geo.size.width * bucket.clampedFraction * uiState.gaugeSweepProgress))
+                        }
+                    }
+                    .frame(height: 8)
+
+                    Text("\(bucket.remainingPercent)%")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(palette.ink)
+                        .frame(width: 36, alignment: .trailing)
+
+                    Text(VistaFormat.countdown(until: bucket.resetTime))
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(palette.mute)
+                        .frame(width: 50, alignment: .trailing)
+                }
+                .help(bucketTooltip(bucket))
+            }
+        }
+        .padding(10)
+        .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+    }
+
+    private func bucketColor(_ bucket: QuotaBucket) -> Color {
+        if bucket.clampedFraction < 0.20 { return palette.danger }
+        if bucket.clampedFraction < 0.45 { return palette.accent }
+        return palette.signal
+    }
+
+    private func bucketTooltip(_ bucket: QuotaBucket) -> String {
+        var parts = ["\(bucket.name): \(bucket.remainingPercent)% remaining"]
+        if let reset = bucket.resetTime {
+            let fmt = DateFormatter()
+            fmt.dateStyle = .medium
+            fmt.timeStyle = .short
+            parts.append("Resets \(fmt.string(from: reset))")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private var activeTokenCounts: TokenCounts {
+        switch prefs.selectedWindow {
+        case .today: return store.tokens.today
+        case .sevenDays: return store.tokens.last7Days
+        case .allTime: return store.tokens.allTime
+        }
+    }
+
+    private var activeModels: [ModelTokenUsage] {
+        switch prefs.selectedWindow {
+        case .today: return store.tokens.byModelToday
+        case .sevenDays: return store.tokens.byModel7Days
+        case .allTime: return store.tokens.byModelAllTime
+        }
+    }
+
+    private var tokensCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("LOCAL TOKENS")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(palette.mute)
+                Spacer()
+                HStack(spacing: 2) {
+                    ForEach(TokenWindow.allCases) { win in
+                        Button(action: { prefs.selectedWindow = win }) {
+                            Text(win.label)
+                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(
+                                    prefs.selectedWindow == win ? palette.accent : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 3)
+                                )
+                                .foregroundStyle(prefs.selectedWindow == win ? palette.bg : palette.mute)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(2)
+                .background(palette.inset, in: RoundedRectangle(cornerRadius: 4))
+            }
+
+            HStack(alignment: .firstTextBaseline) {
+                Text(VistaFormat.compactTokens(activeTokenCounts.total))
+                    .font(.system(size: 22, weight: .bold, design: .monospaced))
+                    .foregroundStyle(palette.ink)
+                    .help("Exact: \(VistaFormat.exactTokens(activeTokenCounts.total)) tokens")
+                Text("(\(activeTokenCounts.turns) turns)")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(palette.mute)
+                Spacer()
+            }
+
+            HStack(spacing: 6) {
+                tokenPill("IN", activeTokenCounts.input)
+                tokenPill("OUT", activeTokenCounts.output)
+                if prefs.showCacheSeparately {
+                    tokenPill("CACHE", activeTokenCounts.cacheRead)
+                }
+                if activeTokenCounts.thinking > 0 {
+                    tokenPill("THINK", activeTokenCounts.thinking)
+                }
+            }
+
+            if !activeModels.isEmpty {
+                Divider().overlay(palette.border)
+                VStack(alignment: .leading, spacing: 4) {
+                    let topTotal = max(1, activeModels.first?.counts.total ?? 1)
+                    ForEach(activeModels.prefix(3)) { item in
+                        HStack(spacing: 6) {
+                            Text(VistaFormat.shortModelName(item.model))
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(palette.ink)
+                                .lineLimit(1)
+                            Spacer()
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    RoundedRectangle(cornerRadius: 2).fill(palette.inset)
+                                    RoundedRectangle(cornerRadius: 2)
+                                        .fill(palette.accent.opacity(0.85))
+                                        .frame(width: max(3, geo.size.width * (Double(item.counts.total) / Double(topTotal))))
+                                }
+                            }
+                            .frame(width: 68, height: 5)
+                            Text(VistaFormat.compactTokens(item.counts.total))
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(palette.mute)
+                                .frame(width: 44, alignment: .trailing)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+    }
+
+    private func tokenPill(_ label: String, _ value: Int64) -> some View {
+        HStack(spacing: 4) {
+            Text(label)
+                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                .foregroundStyle(palette.mute)
+            Text(VistaFormat.compactTokens(value))
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .foregroundStyle(palette.ink)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(palette.inset, in: RoundedRectangle(cornerRadius: 4))
+    }
+
+    private var settingsView: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            settingPicker("MENU BAR", selection: $prefs.displayMode)
+            settingPicker("PRIMARY QUOTA", selection: $prefs.quotaTarget)
+            settingPicker("THEME", selection: $prefs.theme)
+            settingPicker("REFRESH", selection: $prefs.refreshInterval)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle("Show cache-read tokens", isOn: $prefs.showCacheSeparately)
+                Toggle("Show 7-day daily chart", isOn: $prefs.showDailyChart)
+                Toggle("Show recent sessions", isOn: $prefs.showRecentSessions)
+                Toggle("Low-quota warning badge (<20%)", isOn: $prefs.showLowQuotaBadge)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .font(.system(size: 11))
+            .foregroundStyle(palette.ink)
+            .padding(10)
+            .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+        }
+    }
+
+    private func settingPicker<T: CaseIterable & Hashable & Identifiable>(_ title: String, selection: Binding<T>) -> some View where T.AllCases: RandomAccessCollection {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .tracking(0.8)
+                .foregroundStyle(palette.mute)
+            HStack(spacing: 4) {
+                ForEach(Array(T.allCases)) { option in
+                    let isSelected = selection.wrappedValue == option
+                    Button(action: { selection.wrappedValue = option }) {
+                        Text(labelFor(option))
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                            .background(
+                                isSelected ? palette.accent : palette.inset,
+                                in: RoundedRectangle(cornerRadius: 4)
+                            )
+                            .foregroundStyle(isSelected ? palette.bg : palette.ink)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(8)
+        .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+    }
+
+    private func labelFor<T>(_ value: T) -> String {
+        if let v = value as? MenuBarDisplayMode { return v.label }
+        if let v = value as? PrimaryQuotaTarget { return v.label }
+        if let v = value as? VisualTheme { return v.label }
+        if let v = value as? RefreshIntervalOption { return v.label }
+        return "\(value)"
+    }
+
+    private var footerBar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("\(store.tokens.scannedFiles) sessions · \(String(format: "%.0f", store.tokens.scanDurationMs))ms")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(palette.mute)
+                Spacer()
+                Button("Quit") { NSApplication.shared.terminate(nil) }
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(palette.mute)
+                    .buttonStyle(.plain)
+            }
+            Text("Quota via `agy usage` · Tokens from local CLI transcripts only")
+                .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(palette.mute.opacity(0.75))
+        }
+    }
+
+    private func copySummaryToClipboard() {
+        var lines: [String] = ["Vista — Antigravity Status"]
+        if let quota = store.quota {
+            for g in quota.groups {
+                let buckets = g.buckets.map { "\($0.window): \($0.remainingPercent)%" }.joined(separator: ", ")
+                lines.append("\(g.name): \(buckets)")
+            }
+        }
+        lines.append("Tokens Today: \(VistaFormat.exactTokens(store.tokens.today.total))")
+        lines.append("Tokens 7 Days: \(VistaFormat.exactTokens(store.tokens.last7Days.total))")
+        lines.append("Tokens All Time: \(VistaFormat.exactTokens(store.tokens.allTime.total))")
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
+        uiState.copiedSummary = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            uiState.copiedSummary = false
+        }
+    }
+}
