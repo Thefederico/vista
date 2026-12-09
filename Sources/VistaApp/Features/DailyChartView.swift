@@ -29,7 +29,8 @@ struct DailyChartView: View {
                     .foregroundStyle(palette.mute)
                 Spacer()
                 if let hovered = uiState.hoveredDay, let pt = points.first(where: { $0.dayStart == hovered }) {
-                    Text("\(pt.label): \(VistaFormat.compactTokens(value(for: pt.counts)))")
+                    let v = value(for: pt.counts)
+                    Text("\(pt.label): \(VistaFormat.compactTokens(v)) (\(VistaFormat.exactTokens(v)))")
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(palette.accent)
                 } else {
@@ -65,6 +66,7 @@ struct DailyChartView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .contentShape(Rectangle())
+                        .help("\(pt.label): \(VistaFormat.exactTokens(v)) tokens (\(pt.counts.turns) turns)")
                         .onHover { inside in
                             if inside {
                                 uiState.hoveredDay = pt.dayStart

@@ -62,6 +62,7 @@ public enum VistaFormat {
             .replacingOccurrences(of: "-medium", with: " Med")
             .replacingOccurrences(of: "-high", with: " High")
             .replacingOccurrences(of: "-low", with: " Low")
+            .replacingOccurrences(of: "-", with: " ")
         for word in ["opus", "sonnet", "haiku"] {
             s = s.replacingOccurrences(of: word, with: word.capitalized)
         }

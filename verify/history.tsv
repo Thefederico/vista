@@ -21,3 +21,5 @@ ts	id	event	commit	hash	note	result
 2026-12-09T05:08:38Z	quota-clamping	sync	cd6f302	bedf004314308993	Added PATH augmentation in QuotaService; verified all tests pass	holds
 2026-12-09T05:08:38Z	token-monotonicity	sync	cd6f302	bb255ffe7d9b868c	Added cache pruning and SQLite URI escaping in TranscriptScanner; verified all tests pass	holds
 2026-12-09T05:08:38Z	statusbar-format	sync	cd6f302	a5f069a6f0d8d075	Extended shortModelName for gemini-3.8 and xhigh/tiered tags; verified all tests pass	holds
+2026-12-09T05:17:39Z	statusbar-format	run	efd97b8	302fde5044935232	exit 0, 1.8 s	holds
+2026-12-09T05:17:41Z	statusbar-format	sync	efd97b8	302fde5044935232	Normalized non-Gemini hyphens in shortModelName; all tests pass	holds

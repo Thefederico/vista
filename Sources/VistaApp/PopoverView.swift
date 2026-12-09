@@ -37,13 +37,6 @@ struct PopoverView: View {
 
                 if uiState.showingSettings {
                     settingsView
-                } else if enableScroll {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            dashboardView
-                        }
-                    }
-                    .frame(maxHeight: 620)
                 } else {
                     dashboardView
                 }
@@ -244,8 +237,8 @@ struct PopoverView: View {
     }
 
     private func bucketColor(_ bucket: QuotaBucket) -> Color {
-        if bucket.clampedFraction < 0.20 { return palette.danger }
-        if bucket.clampedFraction < 0.45 { return palette.accent }
+        if bucket.remainingPercent < 20 { return palette.danger }
+        if bucket.remainingPercent < 45 { return palette.accent }
         return palette.signal
     }
 
@@ -330,8 +323,13 @@ struct PopoverView: View {
             if !activeModels.isEmpty {
                 Divider().overlay(palette.border)
                 VStack(alignment: .leading, spacing: 4) {
-                    let topTotal = max(1, activeModels.map { prefs.showCacheSeparately ? $0.counts.total : $0.counts.nonCachedTotal }.max() ?? 1)
-                    ForEach(activeModels.prefix(3)) { item in
+                    let sortedModels = activeModels.sorted {
+                        let lhs = prefs.showCacheSeparately ? $0.counts.total : $0.counts.nonCachedTotal
+                        let rhs = prefs.showCacheSeparately ? $1.counts.total : $1.counts.nonCachedTotal
+                        return lhs > rhs
+                    }
+                    let topTotal = max(1, sortedModels.first.map { prefs.showCacheSeparately ? $0.counts.total : $0.counts.nonCachedTotal } ?? 1)
+                    ForEach(sortedModels.prefix(3)) { item in
                         let itemVal = prefs.showCacheSeparately ? item.counts.total : item.counts.nonCachedTotal
                         HStack(spacing: 6) {
                             Text(VistaFormat.shortModelName(item.model))
@@ -353,6 +351,7 @@ struct PopoverView: View {
                                 .foregroundStyle(palette.mute)
                                 .frame(width: 44, alignment: .trailing)
                         }
+                        .help("\(item.model): \(VistaFormat.exactTokens(itemVal)) tokens (\(item.counts.turns) turns)")
                     }
                 }
             }
@@ -501,9 +500,12 @@ struct PopoverView: View {
                 lines.append("\(g.name): \(buckets)")
             }
         }
-        lines.append("Tokens Today: \(VistaFormat.exactTokens(store.tokens.today.total))")
-        lines.append("Tokens 7 Days: \(VistaFormat.exactTokens(store.tokens.last7Days.total))")
-        lines.append("Tokens All Time: \(VistaFormat.exactTokens(store.tokens.allTime.total))")
+        let todayVal = prefs.showCacheSeparately ? store.tokens.today.total : store.tokens.today.nonCachedTotal
+        let sevenVal = prefs.showCacheSeparately ? store.tokens.last7Days.total : store.tokens.last7Days.nonCachedTotal
+        let allVal = prefs.showCacheSeparately ? store.tokens.allTime.total : store.tokens.allTime.nonCachedTotal
+        lines.append("Tokens Today: \(VistaFormat.exactTokens(todayVal))")
+        lines.append("Tokens 7 Days: \(VistaFormat.exactTokens(sevenVal))")
+        lines.append("Tokens All Time: \(VistaFormat.exactTokens(allVal))")
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
         uiState.copiedSummary = true

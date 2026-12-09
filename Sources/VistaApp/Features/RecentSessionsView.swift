@@ -40,6 +40,7 @@ struct RecentSessionsView: View {
                             .foregroundStyle(palette.accent)
                     }
                     .padding(.vertical, 2)
+                    .help("Total: \(VistaFormat.exactTokens(includeCache ? session.counts.total : session.counts.nonCachedTotal)) tokens (IN \(VistaFormat.exactTokens(session.counts.input)) · OUT \(VistaFormat.exactTokens(session.counts.output)) · CACHE \(VistaFormat.exactTokens(session.counts.cacheRead)))")
                 }
             }
         }

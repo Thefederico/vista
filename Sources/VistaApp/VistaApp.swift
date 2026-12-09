@@ -219,7 +219,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let pop = NSPopover()
-        pop.contentSize = NSSize(width: 376, height: 540)
         pop.behavior = .transient
         pop.contentViewController = NSHostingController(rootView: PopoverView(store: store, prefs: prefs))
         popover = pop
@@ -292,6 +291,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showWarningDot: showBadge
         )
         button.imagePosition = prefs.displayMode == .iconOnly ? .imageOnly : .imageLeading
+        let sevenDayCount = prefs.showCacheSeparately ? store.tokens.last7Days.total : store.tokens.last7Days.nonCachedTotal
+        let allTimeCount = prefs.showCacheSeparately ? store.tokens.allTime.total : store.tokens.allTime.nonCachedTotal
+        let quotaTip = bucket.map { "\($0.name): \($0.remainingPercent)%" } ?? "Quota unavailable"
+        button.toolTip = "\(quotaTip)\nToday: \(VistaFormat.exactTokens(todayCount)) tokens\n7 Days: \(VistaFormat.exactTokens(sevenDayCount)) tokens\nAll Time: \(VistaFormat.exactTokens(allTimeCount)) tokens"
     }
 }
 
