@@ -8,6 +8,7 @@ struct VistaPalette {
     let ink: Color
     let mute: Color
     let accent: Color
+    let accentInk: Color
     let signal: Color
     let danger: Color
     let border: Color
@@ -23,6 +24,7 @@ struct VistaPalette {
                 ink: Color(red: 0.910, green: 0.933, blue: 0.973),     // #E8EEF8
                 mute: Color(red: 0.561, green: 0.639, blue: 0.749),    // #8FA3BF
                 accent: Color(red: 0.831, green: 0.655, blue: 0.173),  // #D4A72C
+                accentInk: Color(red: 0.043, green: 0.071, blue: 0.125), // #0B1220
                 signal: Color(red: 0.290, green: 0.871, blue: 0.502),  // #4ADE80
                 danger: Color(red: 0.973, green: 0.443, blue: 0.443),  // #F87171
                 border: Color(red: 0.910, green: 0.933, blue: 0.973).opacity(0.09),
@@ -36,6 +38,7 @@ struct VistaPalette {
                 ink: Color.primary,
                 mute: Color.secondary,
                 accent: Color(red: 0.831, green: 0.655, blue: 0.173),
+                accentInk: Color(red: 0.043, green: 0.071, blue: 0.125),
                 signal: Color(red: 0.220, green: 0.780, blue: 0.440),
                 danger: Color(red: 0.900, green: 0.300, blue: 0.300),
                 border: Color.primary.opacity(0.12),

@@ -80,14 +80,14 @@ public enum QuotaServiceError: Error, LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .agyNotFound:
-            return "Could not find `agy` CLI in PATH or ~/.local/bin."
+            return "Could not find agy CLI in PATH or ~/.local/bin."
         case .executionFailed(let code, let stderr):
             let trimmed = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? "`agy usage` exited with code \(code)." : trimmed
+            return trimmed.isEmpty ? "agy usage exited with code \(code)." : trimmed
         case .timedOut:
-            return "`agy usage` timed out after 15s."
+            return "agy usage timed out after 15s."
         case .invalidJSON(let detail):
-            return "Could not parse `agy usage --json`: \(detail)"
+            return "Could not parse agy usage --json: \(detail)"
         }
     }
 }

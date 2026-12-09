@@ -38,9 +38,14 @@ struct VistaMain {
         let isSettings = variant == "settings"
         let isNoExtras = variant == "no-extras"
 
+        if variant == "menubar" {
+            renderMenuBarStrip(to: path)
+            return
+        }
+
         prefs.theme = isGlass ? .glass : .instrument
         prefs.showDailyChart = !isNoExtras
-        prefs.showRecentSessions = !isNoExtras
+        prefs.showRecentSessions = !isNoExtras && !isSettings
 
         if isEmpty {
             store.quota = nil
@@ -101,6 +106,57 @@ struct VistaMain {
 
         let view = PopoverView(store: store, prefs: prefs, initialSettingsOpen: isSettings)
         let renderer = ImageRenderer(content: view)
+        renderer.scale = 2.0
+        if let nsImage = renderer.nsImage,
+           let tiff = nsImage.tiffRepresentation,
+           let rep = NSBitmapImageRep(data: tiff),
+           let png = rep.representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: path))
+            print("WROTE_SHOT=\(path)")
+        }
+    }
+
+    @MainActor
+    static func renderMenuBarStrip(to path: String) {
+        let strip = VStack(alignment: .leading, spacing: 10) {
+            Text("MACOS MENU BAR MODES")
+                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .tracking(1.0)
+                .foregroundStyle(Color(red: 0.561, green: 0.639, blue: 0.749))
+
+            ForEach([
+                ("Both (92% · 10.9M)", " 92% · 10.9M", 0.92, false),
+                ("Quota (92%)", " 92%", 0.92, false),
+                ("Tokens (10.9M)", " 10.9M", 0.92, false),
+                ("Icon only", "", 0.92, false),
+                ("Low-Quota Alert (14%)", " 14% · 10.9M", 0.14, true)
+            ], id: \.0) { row in
+                HStack {
+                    Text(row.0)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Color(red: 0.561, green: 0.639, blue: 0.749))
+                    Spacer()
+                    HStack(spacing: 4) {
+                        Image(nsImage: LowQuotaBadge.renderStatusIcon(fraction: row.2, showWarningDot: row.3))
+                            .renderingMode(row.3 ? .original : .template)
+                            .foregroundStyle(Color.white)
+                        if !row.1.isEmpty {
+                            Text(row.1.trimmingCharacters(in: .whitespaces))
+                                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                                .foregroundStyle(Color.white)
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 5))
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 376)
+        .background(Color(red: 0.043, green: 0.071, blue: 0.125))
+
+        let renderer = ImageRenderer(content: strip)
         renderer.scale = 2.0
         if let nsImage = renderer.nsImage,
            let tiff = nsImage.tiffRepresentation,

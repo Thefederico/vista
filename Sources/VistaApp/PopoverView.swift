@@ -64,12 +64,12 @@ struct PopoverView: View {
             Circle()
                 .fill(statusDotColor)
                 .frame(width: 7, height: 7)
-            Text("VISTA · ANTIGRAVITY")
+            Text(uiState.showingSettings ? "VISTA · SETTINGS" : "VISTA · ANTIGRAVITY")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .tracking(1.1)
                 .foregroundStyle(palette.ink)
 
-            if LowQuotaBadge.shouldShowWarning(snapshot: store.quota, enabled: prefs.showLowQuotaBadge) {
+            if !uiState.showingSettings && LowQuotaBadge.shouldShowWarning(snapshot: store.quota, enabled: prefs.showLowQuotaBadge) {
                 Text("LOW QUOTA")
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                     .padding(.horizontal, 5)
@@ -80,25 +80,27 @@ struct PopoverView: View {
 
             Spacer()
 
-            Button(action: copySummaryToClipboard) {
-                Image(systemName: uiState.copiedSummary ? "checkmark" : "doc.on.doc")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(uiState.copiedSummary ? palette.signal : palette.mute)
-                    .frame(width: 22, height: 22)
-            }
-            .buttonStyle(.plain)
-            .help("Copy quota & token summary")
+            if !uiState.showingSettings {
+                Button(action: copySummaryToClipboard) {
+                    Image(systemName: uiState.copiedSummary ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(uiState.copiedSummary ? palette.signal : palette.mute)
+                        .frame(width: 22, height: 22)
+                }
+                .buttonStyle(.plain)
+                .help("Copy quota & token summary")
 
-            Button(action: { store.refreshAll() }) {
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(palette.accent)
-                    .rotationEffect(.degrees(store.isRefreshing ? 360 : 0))
-                    .animation(store.isRefreshing ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default, value: store.isRefreshing)
-                    .frame(width: 22, height: 22)
+                Button(action: { store.refreshAll() }) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.accent)
+                        .rotationEffect(.degrees(store.isRefreshing ? 360 : 0))
+                        .animation(store.isRefreshing ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default, value: store.isRefreshing)
+                        .frame(width: 22, height: 22)
+                }
+                .buttonStyle(.plain)
+                .help("Refresh quota & local transcripts")
             }
-            .buttonStyle(.plain)
-            .help("Refresh quota & local transcripts")
 
             Button(action: { uiState.showingSettings.toggle() }) {
                 Image(systemName: uiState.showingSettings ? "xmark" : "slider.horizontal.3")
@@ -195,13 +197,15 @@ struct PopoverView: View {
 
                     Text("\(bucket.remainingPercent)%")
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(palette.ink)
-                        .frame(width: 36, alignment: .trailing)
+                        .frame(width: 40, alignment: .trailing)
 
                     Text(VistaFormat.countdown(until: bucket.resetTime))
                         .font(.system(size: 10, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(palette.mute)
-                        .frame(width: 50, alignment: .trailing)
+                        .frame(width: 54, alignment: .trailing)
                 }
                 .help(bucketTooltip(bucket))
             }
@@ -263,7 +267,7 @@ struct PopoverView: View {
                                     prefs.selectedWindow == win ? palette.accent : Color.clear,
                                     in: RoundedRectangle(cornerRadius: 3)
                                 )
-                                .foregroundStyle(prefs.selectedWindow == win ? palette.bg : palette.mute)
+                                .foregroundStyle(prefs.selectedWindow == win ? palette.accentInk : palette.mute)
                         }
                         .buttonStyle(.plain)
                     }
@@ -407,7 +411,7 @@ struct PopoverView: View {
                                 isSelected ? palette.accent : palette.inset,
                                 in: RoundedRectangle(cornerRadius: 4)
                             )
-                            .foregroundStyle(isSelected ? palette.bg : palette.ink)
+                            .foregroundStyle(isSelected ? palette.accentInk : palette.ink)
                     }
                     .buttonStyle(.plain)
                 }
@@ -433,12 +437,18 @@ struct PopoverView: View {
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(palette.mute)
                 Spacer()
-                Button("Quit") { NSApplication.shared.terminate(nil) }
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(palette.mute)
-                    .buttonStyle(.plain)
+                Button(action: { NSApplication.shared.terminate(nil) }) {
+                    Text("Quit")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(palette.mute)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(palette.panel, in: RoundedRectangle(cornerRadius: 4))
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(palette.border, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
             }
-            Text("Quota via `agy usage` · Tokens from local CLI transcripts only")
+            Text("Quota via agy usage · Tokens from local CLI transcripts only")
                 .font(.system(size: 9, design: .monospaced))
                 .foregroundStyle(palette.mute.opacity(0.75))
         }
