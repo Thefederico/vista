@@ -226,6 +226,15 @@ struct PopoverView: View {
 
         tokensCard
 
+        if prefs.selectedProvider == .all && prefs.showProviderBreakdown {
+            ProviderBreakdownView(
+                snapshots: store.snapshotsByProvider,
+                window: prefs.selectedWindow,
+                includeCache: prefs.showCacheSeparately,
+                palette: palette
+            )
+        }
+
         if prefs.showDailyChart {
             DailyChartView(points: activeSummary.daily7Days, includeCache: prefs.showCacheSeparately, palette: palette)
         }
@@ -464,6 +473,7 @@ struct PopoverView: View {
             VStack(alignment: .leading, spacing: 8) {
                 instrumentToggle("Include cache-read tokens", isOn: $prefs.showCacheSeparately)
                 instrumentToggle("Show SQLite quota history", isOn: $prefs.showQuotaHistory)
+                instrumentToggle("Show provider breakdown (ALL)", isOn: $prefs.showProviderBreakdown)
                 instrumentToggle("Show 7-day daily chart", isOn: $prefs.showDailyChart)
                 instrumentToggle("Show recent sessions", isOn: $prefs.showRecentSessions)
                 instrumentToggle("Low-quota warning badge (<20%)", isOn: $prefs.showLowQuotaBadge)
@@ -472,7 +482,30 @@ struct PopoverView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+
+            Button(action: copyHistoryExportJSON) {
+                HStack {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 11))
+                    Text("Copy SQLite History (JSON)")
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    Spacer()
+                }
+                .foregroundStyle(palette.ink)
+                .padding(10)
+                .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
         }
+    }
+
+    private func copyHistoryExportJSON() {
+        guard let historyStore = try? HistoryStore(),
+              let data = try? HistoryExporter.exportJSON(store: historyStore),
+              let json = String(data: data, encoding: .utf8) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(json, forType: .string)
     }
 
     private func instrumentToggle(_ label: String, isOn: Binding<Bool>) -> some View {

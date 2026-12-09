@@ -39,6 +39,7 @@ struct VistaMain {
         let isNoExtras = variant == "no-extras"
         let isOpenCode = variant == "opencode"
         let isClaudeAlpha = variant == "claude-alpha"
+        let isAll = variant == "all"
 
         if variant == "menubar" {
             renderMenuBarStrip(to: path)
@@ -52,6 +53,8 @@ struct VistaMain {
             prefs.selectedProvider = .opencode
         } else if isClaudeAlpha {
             prefs.selectedProvider = .claudeCode
+        } else if isAll {
+            prefs.selectedProvider = .all
         } else {
             prefs.selectedProvider = .antigravity
         }
