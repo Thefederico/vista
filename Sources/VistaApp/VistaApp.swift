@@ -324,8 +324,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = VistaStore()
     private let prefs = VistaPreferences()
     private let updater = UpdateManager()
+    private let layoutState = PopoverLayoutState()
     private var refreshTimer: Timer?
     private var cancellables: Set<AnyCancellable> = []
+    private var pendingNotchRecheck = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -334,14 +336,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let button = item.button {
             button.target = self
             button.action = #selector(togglePopover(_:))
-            let fontSize = button.font?.pointSize ?? NSFont.systemFontSize
-            button.font = NSFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .medium)
+            button.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
             updateStatusButton()
         }
 
         let pop = NSPopover()
         pop.behavior = .transient
-        pop.contentViewController = NSHostingController(rootView: PopoverView(store: store, prefs: prefs, updater: updater))
+        pop.contentViewController = NSHostingController(
+            rootView: PopoverView(store: store, prefs: prefs, updater: updater, layoutState: layoutState)
+        )
         popover = pop
 
         store.onUpdate = { [weak self] in
@@ -366,9 +369,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.updateStatusButton()
+            }
+            .store(in: &cancellables)
+
         store.refreshAll()
         rescheduleTimer()
         updater.checkInBackgroundIfNeeded(autoCheckEnabled: prefs.autoCheckUpdates)
+
+        DispatchQueue.main.async { [weak self] in
+            self?.updateStatusButton()
+        }
     }
 
     @objc private func togglePopover(_ sender: AnyObject?) {
@@ -381,6 +395,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let sameDay = Calendar.current.isDate(store.tokens.scannedAt, inSameDayAs: now)
                 if !sameDay || now.timeIntervalSince(store.tokens.scannedAt) > 30 {
                     store.refreshTokensOnly()
+                }
+            }
+            let targetScreen = button.window?.screen ?? NSScreen.main ?? NSScreen.screens.first
+            let visibleHeight = targetScreen?.visibleFrame.height ?? 860
+            layoutState.screenVisibleHeight = visibleHeight
+            if let contentView = popover.contentViewController?.view {
+                contentView.layoutSubtreeIfNeeded()
+                let fittingHeight = contentView.fittingSize.height
+                if fittingHeight > 0 {
+                    let clampedHeight = min(visibleHeight - 16, max(360, fittingHeight))
+                    popover.contentSize = NSSize(width: VistaSpacing.popoverWidth, height: clampedHeight)
                 }
             }
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
@@ -411,12 +436,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let activeSummary = store.tokens(for: scope)
         let summaryForBar = activeSummary.allTime.total > 0 ? activeSummary : store.tokens
         let todayCount = prefs.showCacheSeparately ? summaryForBar.today.total : summaryForBar.today.nonCachedTotal
-        let title = StatusBarFormatter.statusTitle(
-            mode: prefs.displayMode,
-            bucket: bucket,
-            todayTokens: todayCount
-        )
-        button.title = title
+
         let showBadge = supportsQuota && LowQuotaBadge.shouldShowWarning(snapshot: quotaForBar, enabled: prefs.showLowQuotaBadge)
         let iconState: MenuBarIconState
         if store.isRefreshing && quotaForBar == nil && todayCount == 0 {
@@ -427,18 +447,75 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             iconState = .quota(fraction: bucket?.clampedFraction ?? 0.0, showWarningDot: showBadge)
         }
         let icon = LowQuotaBadge.renderStatusIcon(state: iconState)
+        let font = button.font ?? NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+
+        let availableWidth = availableWidthForStatusItem(button: button)
+        let effectiveMode = StatusBarFormatter.effectiveDisplayMode(
+            requested: prefs.displayMode,
+            supportsQuota: supportsQuota,
+            availableWidth: availableWidth
+        ) { candidateMode in
+            let candidateTitle = renderedStatusTitle(mode: candidateMode, bucket: bucket, todayTokens: todayCount)
+            return stableStatusItemLength(mode: candidateMode, title: candidateTitle, font: font, iconWidth: icon.size.width)
+        }
+
+        let renderedTitle = renderedStatusTitle(mode: effectiveMode, bucket: bucket, todayTokens: todayCount)
+        button.title = renderedTitle
         button.image = icon
-        button.imagePosition = prefs.displayMode == .iconOnly ? .imageOnly : .imageLeading
-        statusItem?.length = stableStatusItemLength(
-            mode: prefs.displayMode,
-            title: title,
-            font: button.font ?? NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium),
+        button.imagePosition = effectiveMode == .iconOnly ? .imageOnly : .imageLeading
+        let targetLength = stableStatusItemLength(
+            mode: effectiveMode,
+            title: renderedTitle,
+            font: font,
             iconWidth: icon.size.width
         )
+        statusItem?.length = targetLength
+
+        if !pendingNotchRecheck,
+           let screen = button.window?.screen ?? NSScreen.main,
+           screen.safeAreaInsets.top > 0,
+           let auxRight = screen.auxiliaryTopRightArea,
+           auxRight.width > 0,
+           let winFrame = button.window?.frame,
+           winFrame.minX < auxRight.minX,
+           effectiveMode != .iconOnly {
+            pendingNotchRecheck = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.pendingNotchRecheck = false
+                self.updateStatusButton()
+            }
+        }
+
         let sevenDayCount = prefs.showCacheSeparately ? summaryForBar.last7Days.total : summaryForBar.last7Days.nonCachedTotal
         let allTimeCount = prefs.showCacheSeparately ? summaryForBar.allTime.total : summaryForBar.allTime.nonCachedTotal
         let quotaTip = bucket.map { "\($0.name): \($0.remainingPercent)%" } ?? "\(scope.fullName) · No quota plan"
         button.toolTip = "\(quotaTip)\nToday: \(VistaFormat.exactTokens(todayCount)) tokens\n7 Days: \(VistaFormat.exactTokens(sevenDayCount)) tokens\nAll Time: \(VistaFormat.exactTokens(allTimeCount)) tokens"
+    }
+
+    private func renderedStatusTitle(
+        mode: MenuBarDisplayMode,
+        bucket: QuotaBucket?,
+        todayTokens: Int64
+    ) -> String {
+        let raw = StatusBarFormatter.statusTitle(mode: mode, bucket: bucket, todayTokens: todayTokens)
+        return raw.trimmingCharacters(in: .whitespaces)
+    }
+
+    private func availableWidthForStatusItem(button: NSStatusBarButton) -> CGFloat? {
+        guard let screen = button.window?.screen ?? NSScreen.main,
+              screen.safeAreaInsets.top > 0,
+              let auxRight = screen.auxiliaryTopRightArea,
+              auxRight.width > 0 else {
+            return nil
+        }
+        guard let winFrame = button.window?.frame, winFrame.width > 0 else {
+            return auxRight.width
+        }
+        if winFrame.maxX <= auxRight.minX {
+            return 0
+        }
+        return max(0, winFrame.maxX - auxRight.minX - 4)
     }
 
     private func stableStatusItemLength(
@@ -447,24 +524,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         font: NSFont,
         iconWidth: CGFloat
     ) -> CGFloat {
-        if mode == .iconOnly {
-            return ceil(iconWidth + 14)
-        }
-        let sampleTitle: String
-        switch mode {
-        case .quotaAndTokens:
-            sampleTitle = " 100% · 999.9M"
-        case .quotaOnly:
-            sampleTitle = " 100%"
-        case .tokensOnly:
-            sampleTitle = " 999.9M"
-        case .iconOnly:
-            sampleTitle = ""
+        if mode == .iconOnly || title.isEmpty {
+            return ceil(iconWidth + 8)
         }
         let attrs: [NSAttributedString.Key: Any] = [.font: font]
-        let sampleWidth = (sampleTitle as NSString).size(withAttributes: attrs).width
         let actualWidth = (title as NSString).size(withAttributes: attrs).width
-        return ceil(iconWidth + max(sampleWidth, actualWidth) + 18)
+        return ceil(iconWidth + actualWidth + 10)
     }
 }
 

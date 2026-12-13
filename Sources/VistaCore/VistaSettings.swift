@@ -212,4 +212,36 @@ public enum StatusBarFormatter {
             return ""
         }
     }
+
+    /// Selects the widest display mode from `requested` downward that fits within `availableWidth`.
+    /// When `availableWidth` is `nil` (no notch / unconstrained), returns `requested`.
+    public static func effectiveDisplayMode(
+        requested: MenuBarDisplayMode,
+        supportsQuota: Bool,
+        availableWidth: CGFloat?,
+        widthForMode: (MenuBarDisplayMode) -> CGFloat
+    ) -> MenuBarDisplayMode {
+        guard let availableWidth else { return requested }
+        let candidates: [MenuBarDisplayMode]
+        switch requested {
+        case .quotaAndTokens:
+            candidates = [.quotaAndTokens, supportsQuota ? .quotaOnly : .tokensOnly, .iconOnly]
+        case .quotaOnly:
+            candidates = [.quotaOnly, .iconOnly]
+        case .tokensOnly:
+            candidates = [.tokensOnly, .iconOnly]
+        case .iconOnly:
+            candidates = [.iconOnly]
+        }
+        for mode in candidates where widthForMode(mode) <= availableWidth {
+            return mode
+        }
+        return .iconOnly
+    }
+
+    /// Computes a bounded scroll area height so the popover (including header, switcher, footer,
+    /// and NSPopover arrow) stays completely inside the target screen's visible frame.
+    public static func popoverScrollHeight(forScreenVisibleHeight visibleHeight: CGFloat) -> CGFloat {
+        min(560, max(280, visibleHeight - 190))
+    }
 }

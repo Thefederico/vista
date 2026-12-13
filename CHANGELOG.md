@@ -5,6 +5,15 @@ All notable changes to Vista will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-13
+
+### Fixed
+- **Notch-aware menu bar display mode fallback**: `StatusBarFormatter.effectiveDisplayMode` and `AppDelegate` now step down from `quotaAndTokens` to `quotaOnly`/`tokensOnly` or `iconOnly` when horizontal menu bar space is constrained, and re-evaluate on screen parameter changes.
+- **Dynamic popover scroll height**: Added `PopoverLayoutState` and `StatusBarFormatter.popoverScrollHeight(forScreenVisibleHeight:)` (`280pt`–`560pt`) so the popover stays within the target screen's visible frame on compact displays.
+
+### Tests
+- Added unit test coverage in `VistaCoreTests` for `effectiveDisplayMode` notch-space fallbacks and `popoverScrollHeight` bounds.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

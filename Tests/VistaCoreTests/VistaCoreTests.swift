@@ -151,6 +151,41 @@ struct VistaTestRunner {
         expect(StatusBarFormatter.statusTitle(mode: .quotaOnly, bucket: b, todayTokens: 1_500_000) == " 92%", "quota only")
         expect(StatusBarFormatter.statusTitle(mode: .tokensOnly, bucket: b, todayTokens: 1_500_000) == " 1.5M", "tokens only")
         expect(StatusBarFormatter.statusTitle(mode: .iconOnly, bucket: b, todayTokens: 1_500_000) == "", "icon only")
+
+        let widths: [MenuBarDisplayMode: CGFloat] = [
+            .quotaAndTokens: 96,
+            .quotaOnly: 54,
+            .tokensOnly: 58,
+            .iconOnly: 26
+        ]
+        expect(
+            StatusBarFormatter.effectiveDisplayMode(requested: .quotaAndTokens, supportsQuota: true, availableWidth: nil) { widths[$0] ?? 999 } == .quotaAndTokens,
+            "unconstrained keeps requested mode"
+        )
+        expect(
+            StatusBarFormatter.effectiveDisplayMode(requested: .quotaAndTokens, supportsQuota: true, availableWidth: 110) { widths[$0] ?? 999 } == .quotaAndTokens,
+            "plenty of room keeps quotaAndTokens"
+        )
+        expect(
+            StatusBarFormatter.effectiveDisplayMode(requested: .quotaAndTokens, supportsQuota: true, availableWidth: 72) { widths[$0] ?? 999 } == .quotaOnly,
+            "tight notch space steps down quotaAndTokens -> quotaOnly"
+        )
+        expect(
+            StatusBarFormatter.effectiveDisplayMode(requested: .quotaAndTokens, supportsQuota: false, availableWidth: 72) { widths[$0] ?? 999 } == .tokensOnly,
+            "tight notch space without quota steps down -> tokensOnly"
+        )
+        expect(
+            StatusBarFormatter.effectiveDisplayMode(requested: .quotaAndTokens, supportsQuota: true, availableWidth: 32) { widths[$0] ?? 999 } == .iconOnly,
+            "very tight notch space steps down -> iconOnly"
+        )
+        expect(
+            StatusBarFormatter.effectiveDisplayMode(requested: .quotaAndTokens, supportsQuota: true, availableWidth: 0) { widths[$0] ?? 999 } == .iconOnly,
+            "zero width falls back to iconOnly"
+        )
+
+        expect(StatusBarFormatter.popoverScrollHeight(forScreenVisibleHeight: 1050) == 560, "large display caps scrollHeight at 560")
+        expect(StatusBarFormatter.popoverScrollHeight(forScreenVisibleHeight: 720) == 530, "compact display scales scrollHeight to 530")
+        expect(StatusBarFormatter.popoverScrollHeight(forScreenVisibleHeight: 420) == 280, "small display floors scrollHeight at 280")
         print("PASS: testStatusBarFormatterModes")
     }
 

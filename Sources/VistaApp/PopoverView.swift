@@ -4,6 +4,15 @@ import VistaCore
 import VistaUpdater
 
 @MainActor
+final class PopoverLayoutState: ObservableObject {
+    @Published var screenVisibleHeight: CGFloat
+
+    init(screenVisibleHeight: CGFloat = NSScreen.main?.visibleFrame.height ?? 860) {
+        self.screenVisibleHeight = screenVisibleHeight
+    }
+}
+
+@MainActor
 final class PopoverUIState: ObservableObject {
     @Published var showingSettings: Bool
     @Published var copiedSummary = false
@@ -24,6 +33,7 @@ struct PopoverView: View {
     @ObservedObject var store: VistaStore
     @ObservedObject var prefs: VistaPreferences
     @ObservedObject var updater: UpdateManager
+    @ObservedObject var layoutState: PopoverLayoutState
     @StateObject private var uiState: PopoverUIState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -97,7 +107,7 @@ struct PopoverView: View {
     }
 
     private var scrollHeight: CGFloat {
-        min(580, max(480, (NSScreen.main?.visibleFrame.height ?? 900) - 180))
+        StatusBarFormatter.popoverScrollHeight(forScreenVisibleHeight: layoutState.screenVisibleHeight)
     }
 
     @MainActor
@@ -105,12 +115,14 @@ struct PopoverView: View {
         store: VistaStore,
         prefs: VistaPreferences,
         updater: UpdateManager = UpdateManager(),
+        layoutState: PopoverLayoutState = PopoverLayoutState(),
         initialSettingsOpen: Bool = false,
         enableScroll: Bool = true
     ) {
         self.store = store
         self.prefs = prefs
         self.updater = updater
+        self.layoutState = layoutState
         self.enableScroll = enableScroll
         _uiState = StateObject(wrappedValue: PopoverUIState(initialSettingsOpen: initialSettingsOpen))
     }
