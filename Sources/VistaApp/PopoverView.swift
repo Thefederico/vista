@@ -10,6 +10,10 @@ final class PopoverUIState: ObservableObject {
     @Published var copiedHistory = false
     @Published var exportError: String? = nil
     @Published var gaugeSweepProgress: Double = 1.0
+    @Published var opencodeTokenDraft: String = ""
+    @Published var showOpenCodeToken: Bool = false
+    @Published var copiedOpenCodeCmd: Bool = false
+    @Published var opencodeAuthFeedback: String? = nil
 
     init(initialSettingsOpen: Bool = false) {
         self.showingSettings = initialSettingsOpen
@@ -21,6 +25,7 @@ struct PopoverView: View {
     @ObservedObject var prefs: VistaPreferences
     @ObservedObject var updater: UpdateManager
     @StateObject private var uiState: PopoverUIState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let enableScroll: Bool
 
@@ -32,24 +37,43 @@ struct PopoverView: View {
         ZStack {
             if palette.isGlass {
                 Rectangle().fill(.ultraThinMaterial)
+                palette.bg
             } else {
                 palette.bg
             }
 
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: VistaSpacing.sectionGap) {
                 headerBar
 
+                if !uiState.showingSettings {
+                    providerSwitcherBar
+                }
+
                 if uiState.showingSettings {
-                    settingsView
+                    if enableScroll {
+                        ScrollView(.vertical, showsIndicators: true) {
+                            settingsView
+                        }
+                        .frame(height: scrollHeight)
+                    } else {
+                        settingsView
+                    }
                 } else if enableScroll {
-                    let maxScrollHeight = min(820, max(540, (NSScreen.main?.visibleFrame.height ?? 900) - 96))
-                    ScrollView(.vertical, showsIndicators: true) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            UpdateBannerView(updater: updater, palette: palette)
-                            dashboardView
+                    ScrollViewReader { proxy in
+                        ScrollView(.vertical, showsIndicators: true) {
+                            VStack(alignment: .leading, spacing: VistaSpacing.sectionGap) {
+                                Color.clear
+                                    .frame(height: 0)
+                                    .id("dashboardTop")
+                                UpdateBannerView(updater: updater, palette: palette)
+                                dashboardView
+                            }
+                        }
+                        .frame(height: scrollHeight)
+                        .onChange(of: prefs.selectedProvider) { _, _ in
+                            proxy.scrollTo("dashboardTop", anchor: .top)
                         }
                     }
-                    .frame(maxHeight: maxScrollHeight)
                 } else {
                     UpdateBannerView(updater: updater, palette: palette)
                     dashboardView
@@ -57,15 +81,23 @@ struct PopoverView: View {
 
                 footerBar
             }
-            .padding(14)
+            .padding(VistaSpacing.popoverGutter)
         }
-        .frame(width: 376)
+        .frame(width: VistaSpacing.popoverWidth)
         .onAppear {
-            uiState.gaugeSweepProgress = 0.0
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) {
+            if reduceMotion {
                 uiState.gaugeSweepProgress = 1.0
+            } else {
+                uiState.gaugeSweepProgress = 0.0
+                withAnimation(VistaMotion.progressFill(reduceMotion: reduceMotion)) {
+                    uiState.gaugeSweepProgress = 1.0
+                }
             }
         }
+    }
+
+    private var scrollHeight: CGFloat {
+        min(660, max(500, (NSScreen.main?.visibleFrame.height ?? 900) - 180))
     }
 
     @MainActor
@@ -84,32 +116,39 @@ struct PopoverView: View {
     }
 
     private var headerBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: VistaSpacing.itemGap) {
             Circle()
                 .fill(statusDotColor)
-                .frame(width: 7, height: 7)
-            Text(uiState.showingSettings ? "VISTA · SETTINGS" : "VISTA · \(prefs.selectedProvider.fullName)")
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .tracking(1.1)
+                .frame(width: 8, height: 8)
+            Text(uiState.showingSettings ? "Vista · Settings" : "Vista · \(prefs.selectedProvider.fullName)")
+                .font(VistaTypography.titleScope)
                 .foregroundStyle(palette.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
 
             let headerAlpha = activeSnapshot?.capabilities.isAlpha ?? prefs.selectedProvider.isAlpha
             if !uiState.showingSettings && headerAlpha {
                 Text("ALPHA")
-                    .font(.system(size: 8, weight: .bold, design: .monospaced))
-                    .padding(.horizontal, 5)
+                    .font(VistaTypography.labelMicro)
+                    .tracking(0.4)
+                    .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(palette.accent.opacity(0.22), in: RoundedRectangle(cornerRadius: 3))
-                    .foregroundStyle(palette.accent)
+                    .background(palette.alphaSurface, in: Capsule())
+                    .foregroundStyle(palette.alpha)
             }
 
             if !uiState.showingSettings && activeSupportsQuota && LowQuotaBadge.shouldShowWarning(snapshot: activeQuota, enabled: prefs.showLowQuotaBadge) {
-                Text("LOW QUOTA")
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(palette.danger.opacity(0.2), in: RoundedRectangle(cornerRadius: 3))
-                    .foregroundStyle(palette.danger)
+                HStack(spacing: 3) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 9, weight: .semibold))
+                    Text("LOW QUOTA")
+                        .font(VistaTypography.labelMicro)
+                        .tracking(0.4)
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(palette.dangerSurface, in: Capsule())
+                .foregroundStyle(palette.danger)
             }
 
             Spacer()
@@ -117,9 +156,10 @@ struct PopoverView: View {
             if !uiState.showingSettings {
                 Button(action: copySummaryToClipboard) {
                     Image(systemName: uiState.copiedSummary ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(uiState.copiedSummary ? palette.signal : palette.mute)
-                        .frame(width: 22, height: 22)
+                        .frame(width: 24, height: 24)
+                        .background(palette.inset.opacity(0.6), in: RoundedRectangle(cornerRadius: VistaRadius.sm))
                 }
                 .buttonStyle(.plain)
                 .help("Copy quota & token summary")
@@ -131,9 +171,10 @@ struct PopoverView: View {
                                 .truncatingRemainder(dividingBy: 1.0) * 360
                             : 0
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(palette.accent)
-                            .frame(width: 22, height: 22)
+                            .frame(width: 24, height: 24)
+                            .background(palette.inset.opacity(0.6), in: RoundedRectangle(cornerRadius: VistaRadius.sm))
                             .rotationEffect(.degrees(angle))
                     }
                     .contentShape(Rectangle())
@@ -142,15 +183,21 @@ struct PopoverView: View {
                 .help("Refresh quota & local transcripts")
             }
 
-            Button(action: { uiState.showingSettings.toggle() }) {
+            Button(action: {
+                withAnimation(VistaMotion.stateChange(reduceMotion: reduceMotion)) {
+                    uiState.showingSettings.toggle()
+                }
+            }) {
                 Image(systemName: uiState.showingSettings ? "xmark" : "slider.horizontal.3")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(uiState.showingSettings ? palette.accent : palette.mute)
-                    .frame(width: 22, height: 22)
+                    .frame(width: 24, height: 24)
+                    .background(palette.inset.opacity(0.6), in: RoundedRectangle(cornerRadius: VistaRadius.sm))
             }
             .buttonStyle(.plain)
             .help(uiState.showingSettings ? "Back to dashboard" : "Preferences")
         }
+        .frame(height: 26)
     }
 
     private var activeSnapshot: ProviderSnapshot? {
@@ -187,25 +234,29 @@ struct PopoverView: View {
     }
 
     private var providerSwitcherBar: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 3) {
             ForEach(ProviderScope.allCases) { scope in
                 let isSelected = prefs.selectedProvider == scope
                 let isAlpha = scope.providerId.flatMap { store.snapshotsByProvider[$0]?.capabilities.isAlpha } ?? scope.isAlpha
-                Button(action: { prefs.selectedProvider = scope }) {
+                Button(action: {
+                    prefs.selectedProvider = scope
+                }) {
                     HStack(spacing: 3) {
                         Text(scope.label)
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .font(VistaTypography.labelSm)
+                            .fontWeight(isSelected ? .semibold : .medium)
+                            .lineLimit(1)
                         if isAlpha {
                             Text("α")
-                                .font(.system(size: 8, weight: .bold, design: .monospaced))
-                                .foregroundStyle(isSelected ? palette.accentInk : palette.accent)
+                                .font(VistaTypography.labelMicro)
+                                .foregroundStyle(isSelected ? palette.accentInk : palette.alpha)
                         }
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, minHeight: 22)
+                    .contentShape(Rectangle())
                     .background(
                         isSelected ? palette.accent : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 4)
+                        in: RoundedRectangle(cornerRadius: VistaRadius.sm)
                     )
                     .foregroundStyle(isSelected ? palette.accentInk : palette.mute)
                 }
@@ -213,11 +264,16 @@ struct PopoverView: View {
             }
         }
         .padding(3)
-        .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+        .frame(height: VistaSpacing.segmentedHeight)
+        .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.regular))
+        .overlay(RoundedRectangle(cornerRadius: VistaRadius.regular).stroke(palette.border, lineWidth: 1))
+        .animation(VistaMotion.stateChange(reduceMotion: reduceMotion), value: prefs.selectedProvider)
     }
 
     private var activeHistoryBucketId: String {
+        if prefs.selectedProvider == .opencode {
+            return activeQuota?.primaryBucket?.id ?? "opencode-5h"
+        }
         switch prefs.quotaTarget {
         case .gemini5h:
             return "gemini-5h"
@@ -230,36 +286,36 @@ struct PopoverView: View {
 
     @ViewBuilder
     private var dashboardView: some View {
-        providerSwitcherBar
-
         if let dbErr = store.historyError {
-            HStack(spacing: 6) {
+            HStack(spacing: VistaSpacing.itemGap) {
                 Image(systemName: "externaldrive.badge.exclamationmark")
-                    .font(.system(size: 10))
+                    .font(.system(size: 12))
                     .foregroundStyle(palette.danger)
                 Text("SQLite history unavailable: \(dbErr)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(palette.mute)
+                    .font(VistaTypography.labelSm)
+                    .foregroundStyle(palette.ink)
                     .lineLimit(2)
             }
-            .padding(8)
+            .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+            .background(palette.dangerSurface, in: RoundedRectangle(cornerRadius: VistaRadius.regular))
+            .overlay(RoundedRectangle(cornerRadius: VistaRadius.regular).stroke(palette.danger.opacity(0.35), lineWidth: 1))
         }
 
         if let scanErr = activeScanError {
-            HStack(spacing: 6) {
+            HStack(spacing: VistaSpacing.itemGap) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 10))
+                    .font(.system(size: 12))
                     .foregroundStyle(palette.danger)
                 Text("Scan error: \(scanErr)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(palette.mute)
+                    .font(VistaTypography.labelSm)
+                    .foregroundStyle(palette.ink)
                     .lineLimit(2)
             }
-            .padding(8)
+            .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+            .background(palette.dangerSurface, in: RoundedRectangle(cornerRadius: VistaRadius.regular))
+            .overlay(RoundedRectangle(cornerRadius: VistaRadius.regular).stroke(palette.danger.opacity(0.35), lineWidth: 1))
         }
 
         if activeSupportsQuota {
@@ -267,48 +323,51 @@ struct PopoverView: View {
                 let bannerTitle = activeQuota == nil
                     ? "Quota unavailable"
                     : "Quota refresh failed · cached \(formattedTime(activeQuota?.fetchedAt))"
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: VistaSpacing.itemGap) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 12))
                         .foregroundStyle(palette.danger)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(bannerTitle)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(VistaTypography.labelLg)
                             .foregroundStyle(palette.ink)
                         Text(err)
-                            .font(.system(size: 10))
+                            .font(VistaTypography.labelSm)
                             .foregroundStyle(palette.mute)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
                 }
                 .padding(10)
-                .background(palette.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.danger.opacity(0.35), lineWidth: 1))
+                .background(palette.dangerSurface, in: RoundedRectangle(cornerRadius: VistaRadius.regular))
+                .overlay(RoundedRectangle(cornerRadius: VistaRadius.regular).stroke(palette.danger.opacity(0.35), lineWidth: 1))
             }
 
             if let quota = activeQuota {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: VistaSpacing.sectionGap) {
                         ForEach(quota.groups) { group in
                             quotaGroupCard(group, now: context.date)
                         }
                     }
                 }
                 if prefs.showQuotaHistory {
-                    QuotaHistoryView(points: store.quotaHistory, bucketId: activeHistoryBucketId, palette: palette)
+                    QuotaHistoryView(
+                        points: store.quotaHistory(for: prefs.selectedProvider),
+                        bucketId: activeHistoryBucketId,
+                        palette: palette
+                    )
                 }
             } else if activeQuotaError == nil {
-                HStack(spacing: 8) {
+                HStack(spacing: VistaSpacing.itemGap) {
                     ProgressView()
                         .controlSize(.small)
                     Text("Fetching quota...")
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(VistaTypography.bodyCompact)
                         .foregroundStyle(palette.mute)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
+                .vistaCard(palette: palette)
             }
         } else if let caps = activeSnapshot?.capabilities {
             providerStatusCard(capabilities: caps)
@@ -336,27 +395,54 @@ struct PopoverView: View {
 
     private func providerStatusCard(capabilities: ProviderCapabilities) -> some View {
         let isAlpha = capabilities.isAlpha
-        let title = "\(capabilities.displayName.uppercased())\(isAlpha ? " · ALPHA" : " · LOCAL")"
+        let title = "\(capabilities.displayName)\(isAlpha ? " · ALPHA" : " · Local")"
         let detail = capabilities.statusNote ?? "Local usage tracking only."
-        return HStack(alignment: .top, spacing: 8) {
-            Image(systemName: isAlpha ? "flask.fill" : "cylinder.split.1x2")
-                .font(.system(size: 12))
-                .foregroundStyle(isAlpha ? palette.accent : palette.signal)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .tracking(0.6)
-                    .foregroundStyle(palette.ink)
-                Text(detail)
-                    .font(.system(size: 10))
-                    .foregroundStyle(palette.mute)
-                    .fixedSize(horizontal: false, vertical: true)
+        return VStack(alignment: .leading, spacing: VistaSpacing.itemGap) {
+            HStack(alignment: .top, spacing: VistaSpacing.itemGap) {
+                Image(systemName: isAlpha ? "flask.fill" : "cylinder.split.1x2")
+                    .font(.system(size: 13))
+                    .foregroundStyle(isAlpha ? palette.alpha : palette.signal)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(VistaTypography.labelLg)
+                        .foregroundStyle(palette.ink)
+                    Text(detail)
+                        .font(VistaTypography.labelSm)
+                        .foregroundStyle(palette.mute)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
             }
-            Spacer()
+            if prefs.selectedProvider == .opencode && !capabilities.supportsQuota {
+                HStack(spacing: 6) {
+                    Button(action: {
+                        withAnimation(VistaMotion.stateChange(reduceMotion: reduceMotion)) {
+                            uiState.showingSettings = true
+                        }
+                    }) {
+                        Label("Paste Token", systemImage: "key.fill")
+                            .font(VistaTypography.labelSm)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(palette.accent, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+                            .foregroundStyle(palette.accentInk)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(action: openOpenCodeAuthPage) {
+                        Label("opencode.ai/auth", systemImage: "arrow.up.right.square")
+                            .font(VistaTypography.labelSm)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+                            .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border, lineWidth: 1))
+                            .foregroundStyle(palette.ink)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
-        .padding(10)
-        .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(isAlpha ? palette.accent.opacity(0.45) : palette.border, lineWidth: 1))
+        .vistaCard(palette: palette, borderColor: isAlpha ? palette.alpha.opacity(0.45) : palette.border)
     }
 
     private func formattedTime(_ date: Date?) -> String {
@@ -368,24 +454,30 @@ struct PopoverView: View {
     }
 
     private func quotaGroupCard(_ group: QuotaGroup, now: Date) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: VistaSpacing.itemGap) {
             Text(group.name.uppercased())
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .tracking(0.8)
+                .font(VistaTypography.sectionHeader)
+                .tracking(0.6)
                 .foregroundStyle(palette.mute)
 
             ForEach(group.buckets) { bucket in
-                HStack(spacing: 8) {
-                    Text(bucket.window == "5h" ? "5H" : "WK")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                HStack(spacing: VistaSpacing.itemGap) {
+                    let windowTag: String = switch bucket.window {
+                    case "5h": "5H"
+                    case "monthly": "MO"
+                    default: "WK"
+                    }
+                    Text(windowTag)
+                        .font(VistaTypography.labelMicro)
+                        .tracking(0.4)
                         .foregroundStyle(palette.accent)
-                        .frame(width: 22, alignment: .leading)
+                        .frame(width: 24, alignment: .leading)
 
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 3)
+                            Capsule()
                                 .fill(palette.inset)
-                            RoundedRectangle(cornerRadius: 3)
+                            Capsule()
                                 .fill(bucketColor(bucket))
                                 .frame(width: max(4, geo.size.width * bucket.clampedFraction * uiState.gaugeSweepProgress))
                         }
@@ -393,13 +485,13 @@ struct PopoverView: View {
                     .frame(height: 8)
 
                     Text("\(bucket.remainingPercent)%")
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .font(VistaTypography.monoMetric)
                         .monospacedDigit()
-                        .foregroundStyle(palette.ink)
-                        .frame(width: 40, alignment: .trailing)
+                        .foregroundStyle(bucket.remainingPercent < 20 ? palette.danger : palette.ink)
+                        .frame(width: 42, alignment: .trailing)
 
                     Text(VistaFormat.countdown(until: bucket.resetTime, now: now))
-                        .font(.system(size: 10, design: .monospaced))
+                        .font(VistaTypography.labelMicro)
                         .monospacedDigit()
                         .foregroundStyle(palette.mute)
                         .frame(width: 54, alignment: .trailing)
@@ -407,14 +499,12 @@ struct PopoverView: View {
                 .help(bucketTooltip(bucket))
             }
         }
-        .padding(10)
-        .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+        .vistaCard(palette: palette)
     }
 
     private func bucketColor(_ bucket: QuotaBucket) -> Color {
         if bucket.remainingPercent < 20 { return palette.danger }
-        if bucket.remainingPercent < 45 { return palette.accent }
+        if bucket.remainingPercent < 45 { return palette.caution }
         return palette.signal
     }
 
@@ -446,46 +536,54 @@ struct PopoverView: View {
     }
 
     private var tokensCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: VistaSpacing.itemGap) {
             HStack {
                 Text("LOCAL TOKENS")
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .tracking(0.8)
+                    .font(VistaTypography.sectionHeader)
+                    .tracking(0.6)
                     .foregroundStyle(palette.mute)
                 Spacer()
                 HStack(spacing: 2) {
                     ForEach(TokenWindow.allCases) { win in
-                        Button(action: { prefs.selectedWindow = win }) {
+                        let isSelected = prefs.selectedWindow == win
+                        Button(action: {
+                            withAnimation(VistaMotion.stateChange(reduceMotion: reduceMotion)) {
+                                prefs.selectedWindow = win
+                            }
+                        }) {
                             Text(win.label)
-                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                                .padding(.horizontal, 6)
+                                .font(VistaTypography.labelSm)
+                                .fontWeight(isSelected ? .semibold : .medium)
+                                .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
                                 .background(
-                                    prefs.selectedWindow == win ? palette.accent : Color.clear,
-                                    in: RoundedRectangle(cornerRadius: 3)
+                                    isSelected ? palette.accent : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: VistaRadius.sm)
                                 )
-                                .foregroundStyle(prefs.selectedWindow == win ? palette.accentInk : palette.mute)
+                                .foregroundStyle(isSelected ? palette.accentInk : palette.mute)
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 .padding(2)
-                .background(palette.inset, in: RoundedRectangle(cornerRadius: 4))
+                .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.regular))
             }
 
             let heroTotal = prefs.showCacheSeparately ? activeTokenCounts.total : activeTokenCounts.nonCachedTotal
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(VistaFormat.compactTokens(heroTotal))
-                    .font(.system(size: 22, weight: .bold, design: .monospaced))
+                    .font(VistaTypography.heroMetric)
+                    .monospacedDigit()
                     .foregroundStyle(palette.ink)
                     .help("Exact: \(VistaFormat.exactTokens(heroTotal)) tokens")
-                Text("(\(activeTokenCounts.turns) turns)")
-                    .font(.system(size: 10, design: .monospaced))
+                Text("\(activeTokenCounts.turns) turns")
+                    .font(VistaTypography.labelSm)
+                    .monospacedDigit()
                     .foregroundStyle(palette.mute)
                 Spacer()
             }
 
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 tokenPill("IN", activeTokenCounts.input)
                 tokenPill("OUT", activeTokenCounts.output)
                 if prefs.showCacheSeparately {
@@ -498,7 +596,7 @@ struct PopoverView: View {
 
             if !activeModels.isEmpty {
                 Divider().overlay(palette.border)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 6) {
                     let sortedModels = activeModels.sorted {
                         let lhs = prefs.showCacheSeparately ? $0.counts.total : $0.counts.nonCachedTotal
                         let rhs = prefs.showCacheSeparately ? $1.counts.total : $1.counts.nonCachedTotal
@@ -507,64 +605,74 @@ struct PopoverView: View {
                     let topTotal = max(1, sortedModels.first.map { prefs.showCacheSeparately ? $0.counts.total : $0.counts.nonCachedTotal } ?? 1)
                     ForEach(sortedModels.prefix(3)) { item in
                         let itemVal = prefs.showCacheSeparately ? item.counts.total : item.counts.nonCachedTotal
-                        HStack(spacing: 6) {
+                        HStack(spacing: VistaSpacing.itemGap) {
                             Text(VistaFormat.shortModelName(item.model))
-                                .font(.system(size: 10, design: .monospaced))
+                                .font(VistaTypography.bodyCompact)
                                 .foregroundStyle(palette.ink)
                                 .lineLimit(1)
+                                .truncationMode(.tail)
                             Spacer()
                             GeometryReader { geo in
                                 ZStack(alignment: .leading) {
-                                    RoundedRectangle(cornerRadius: 2).fill(palette.inset)
-                                    RoundedRectangle(cornerRadius: 2)
-                                        .fill(palette.accent.opacity(0.85))
-                                        .frame(width: max(3, geo.size.width * (Double(itemVal) / Double(topTotal))))
+                                    Capsule().fill(palette.inset)
+                                    Capsule()
+                                        .fill(palette.primaryContainer)
+                                        .frame(width: max(4, geo.size.width * (Double(itemVal) / Double(topTotal))))
                                 }
                             }
-                            .frame(width: 68, height: 5)
+                            .frame(width: 68, height: 6)
                             Text(VistaFormat.compactTokens(itemVal))
-                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .font(VistaTypography.monoMetric)
+                                .monospacedDigit()
                                 .foregroundStyle(palette.mute)
-                                .frame(width: 44, alignment: .trailing)
+                                .frame(width: 48, alignment: .trailing)
                         }
                         .help("\(item.model): \(VistaFormat.exactTokens(itemVal)) tokens (\(item.counts.turns) turns)")
                     }
                     if sortedModels.count > 3 {
                         let extra = sortedModels.count - 3
-                        Text("+\(extra) more \(extra == 1 ? "model" : "models")")
-                            .font(.system(size: 9, design: .monospaced))
-                            .foregroundStyle(palette.mute.opacity(0.8))
+                        Text("+\(extra) \(extra == 1 ? "model" : "models")")
+                            .font(VistaTypography.labelMicro)
+                            .monospacedDigit()
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(palette.secondaryContainer, in: Capsule())
+                            .foregroundStyle(palette.onSecondaryContainer)
                     }
                 }
             }
         }
-        .padding(10)
-        .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+        .vistaCard(palette: palette)
     }
 
     private func tokenPill(_ label: String, _ value: Int64) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 3) {
             Text(label)
-                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                .font(.system(size: 9, weight: .semibold, design: .monospaced))
                 .foregroundStyle(palette.mute)
+                .lineLimit(1)
             Text(VistaFormat.compactTokens(value))
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
                 .foregroundStyle(palette.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
-        .background(palette.inset, in: RoundedRectangle(cornerRadius: 4))
+        .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
     }
 
     private var settingsView: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: VistaSpacing.sectionGap) {
             settingPicker("MENU BAR", selection: $prefs.displayMode)
             settingPicker("PRIMARY QUOTA", selection: $prefs.quotaTarget)
             settingPicker("THEME", selection: $prefs.theme)
             settingPicker("REFRESH", selection: $prefs.refreshInterval)
 
-            VStack(alignment: .leading, spacing: 8) {
+            opencodeAuthSection
+
+            VStack(alignment: .leading, spacing: VistaSpacing.itemGap) {
                 instrumentToggle("Include cache-read tokens", isOn: $prefs.showCacheSeparately)
                 instrumentToggle("Show SQLite quota history", isOn: $prefs.showQuotaHistory)
                 instrumentToggle("Show provider breakdown (ALL)", isOn: $prefs.showProviderBreakdown)
@@ -572,34 +680,206 @@ struct PopoverView: View {
                 instrumentToggle("Show recent sessions", isOn: $prefs.showRecentSessions)
                 instrumentToggle("Low-quota warning badge (<20%)", isOn: $prefs.showLowQuotaBadge)
             }
-            .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+            .vistaCard(palette: palette)
 
             Button(action: copyHistoryExportJSON) {
                 HStack {
                     Image(systemName: uiState.copiedHistory ? "checkmark" : "square.and.arrow.up")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(uiState.copiedHistory ? palette.signal : palette.ink)
                     Text(uiState.copiedHistory ? "Copied SQLite History JSON" : "Copy SQLite History (JSON)")
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .font(VistaTypography.labelLg)
                     Spacer()
                 }
                 .foregroundStyle(uiState.copiedHistory ? palette.signal : palette.ink)
-                .padding(10)
-                .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(uiState.copiedHistory ? palette.signal.opacity(0.5) : palette.border, lineWidth: 1))
+                .vistaCard(palette: palette, borderColor: uiState.copiedHistory ? palette.signal.opacity(0.5) : palette.border)
             }
             .buttonStyle(.plain)
 
             if let err = uiState.exportError {
                 Text(err)
-                    .font(.system(size: 10, design: .monospaced))
+                    .font(VistaTypography.labelSm)
                     .foregroundStyle(palette.danger)
             }
 
             UpdateSettingsSection(updater: updater, autoCheckUpdates: $prefs.autoCheckUpdates, palette: palette)
+        }
+        .onAppear {
+            if uiState.opencodeTokenDraft.isEmpty && !prefs.opencodeApiKey.isEmpty {
+                uiState.opencodeTokenDraft = prefs.opencodeApiKey
+            }
+        }
+    }
+
+    private var opencodeAuthSection: some View {
+        let resolved = OpenCodeProvider().resolveAPIKeyWithSource()
+        let isConnected = resolved != nil
+        let statusText: String = {
+            if let resolved {
+                return "Connected · \(resolved.source.rawValue)"
+            }
+            return "Not configured"
+        }()
+
+        return VStack(alignment: .leading, spacing: VistaSpacing.itemGap) {
+            HStack {
+                Text("OPENCODE AUTH")
+                    .font(VistaTypography.sectionHeader)
+                    .tracking(0.6)
+                    .foregroundStyle(palette.mute)
+                Spacer()
+                Text(statusText)
+                    .font(VistaTypography.labelMicro)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(
+                        (isConnected ? palette.signalSurface : palette.inset),
+                        in: Capsule()
+                    )
+                    .foregroundStyle(isConnected ? palette.signal : palette.caution)
+            }
+
+            HStack(spacing: 6) {
+                Group {
+                    if uiState.showOpenCodeToken {
+                        TextField("Paste OpenCode Go / Zen API key", text: $uiState.opencodeTokenDraft)
+                    } else {
+                        SecureField("Paste OpenCode Go / Zen API key", text: $uiState.opencodeTokenDraft)
+                    }
+                }
+                .textFieldStyle(.plain)
+                .font(VistaTypography.monoMetric)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+                .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border, lineWidth: 1))
+                .foregroundStyle(palette.ink)
+
+                Button(action: { uiState.showOpenCodeToken.toggle() }) {
+                    Image(systemName: uiState.showOpenCodeToken ? "eye.slash" : "eye")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(palette.mute)
+                        .frame(width: 26, height: 26)
+                        .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+                        .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .help(uiState.showOpenCodeToken ? "Hide token" : "Show token")
+            }
+
+            HStack(spacing: 6) {
+                Button(action: saveOpenCodeToken) {
+                    Text("Save & Connect")
+                        .font(VistaTypography.labelSm)
+                        .fontWeight(.semibold)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(palette.accent, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+                        .foregroundStyle(palette.accentInk)
+                }
+                .buttonStyle(.plain)
+
+                if !prefs.opencodeApiKey.isEmpty {
+                    Button(action: clearOpenCodeToken) {
+                        Text("Clear")
+                            .font(VistaTypography.labelSm)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+                            .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border, lineWidth: 1))
+                            .foregroundStyle(palette.danger)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Spacer()
+
+                Button(action: {
+                    uiState.opencodeAuthFeedback = "Re-scanning OpenCode config..."
+                    store.refreshAll()
+                }) {
+                    Label("Re-detect", systemImage: "arrow.clockwise")
+                        .font(VistaTypography.labelSm)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+                        .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border, lineWidth: 1))
+                        .foregroundStyle(palette.ink)
+                }
+                .buttonStyle(.plain)
+            }
+
+            HStack(spacing: 6) {
+                Button(action: openOpenCodeAuthPage) {
+                    Label("Open opencode.ai/auth", systemImage: "arrow.up.right.square")
+                        .font(VistaTypography.labelSm)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+                        .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border, lineWidth: 1))
+                        .foregroundStyle(palette.ink)
+                }
+                .buttonStyle(.plain)
+
+                Button(action: copyOpenCodeLoginCommand) {
+                    Label(
+                        uiState.copiedOpenCodeCmd ? "Copied!" : "Copy: opencode auth login",
+                        systemImage: uiState.copiedOpenCodeCmd ? "checkmark" : "terminal"
+                    )
+                    .font(VistaTypography.labelSm)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+                    .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border, lineWidth: 1))
+                    .foregroundStyle(uiState.copiedOpenCodeCmd ? palette.signal : palette.mute)
+                }
+                .buttonStyle(.plain)
+            }
+
+            if let feedback = uiState.opencodeAuthFeedback {
+                Text(feedback)
+                    .font(VistaTypography.labelMicro)
+                    .foregroundStyle(palette.mute)
+            } else {
+                Text("Auto-reads ~/.local/share/opencode/auth.json or opencode.json. Paste a key here if not detected.")
+                    .font(VistaTypography.labelMicro)
+                    .foregroundStyle(palette.mute)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .vistaCard(palette: palette)
+    }
+
+    private func saveOpenCodeToken() {
+        let trimmed = uiState.opencodeTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        uiState.opencodeTokenDraft = trimmed
+        prefs.opencodeApiKey = trimmed
+        uiState.opencodeAuthFeedback = trimmed.isEmpty
+            ? "Manual token cleared. Falling back to auto-detection."
+            : "Token saved. Refreshing OpenCode quota..."
+        store.refreshAll()
+    }
+
+    private func clearOpenCodeToken() {
+        uiState.opencodeTokenDraft = ""
+        prefs.opencodeApiKey = ""
+        uiState.opencodeAuthFeedback = "Manual token cleared. Falling back to auto-detection."
+        store.refreshAll()
+    }
+
+    private func openOpenCodeAuthPage() {
+        if let url = URL(string: "https://opencode.ai/auth") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    private func copyOpenCodeLoginCommand() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("opencode auth login", forType: .string)
+        uiState.copiedOpenCodeCmd = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            uiState.copiedOpenCodeCmd = false
         }
     }
 
@@ -625,18 +905,22 @@ struct PopoverView: View {
     }
 
     private func instrumentToggle(_ label: String, isOn: Binding<Bool>) -> some View {
-        Button(action: { isOn.wrappedValue.toggle() }) {
+        Button(action: {
+            withAnimation(VistaMotion.stateChange(reduceMotion: reduceMotion)) {
+                isOn.wrappedValue.toggle()
+            }
+        }) {
             HStack {
                 Text(label)
-                    .font(.system(size: 11))
+                    .font(VistaTypography.bodyCompact)
                     .foregroundStyle(palette.ink)
                 Spacer()
                 ZStack(alignment: isOn.wrappedValue ? .trailing : .leading) {
-                    RoundedRectangle(cornerRadius: 9)
-                        .fill(isOn.wrappedValue ? palette.signal.opacity(0.28) : palette.inset)
+                    Capsule()
+                        .fill(isOn.wrappedValue ? palette.signalSurface : palette.inset)
                         .frame(width: 34, height: 18)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 9)
+                            Capsule()
                                 .stroke(isOn.wrappedValue ? palette.signal.opacity(0.7) : palette.border, lineWidth: 1)
                         )
                     Circle()
@@ -651,23 +935,28 @@ struct PopoverView: View {
     }
 
     private func settingPicker<T: CaseIterable & Hashable & Identifiable>(_ title: String, selection: Binding<T>) -> some View where T.AllCases: RandomAccessCollection {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                .tracking(0.8)
+                .font(VistaTypography.sectionHeader)
+                .tracking(0.6)
                 .foregroundStyle(palette.mute)
             HStack(spacing: 4) {
                 ForEach(Array(T.allCases)) { option in
                     let isSelected = selection.wrappedValue == option
-                    Button(action: { selection.wrappedValue = option }) {
+                    Button(action: {
+                        withAnimation(VistaMotion.stateChange(reduceMotion: reduceMotion)) {
+                            selection.wrappedValue = option
+                        }
+                    }) {
                         Text(labelFor(option))
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .font(VistaTypography.labelSm)
+                            .fontWeight(isSelected ? .semibold : .medium)
                             .lineLimit(1)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
                             .background(
                                 isSelected ? palette.accent : palette.inset,
-                                in: RoundedRectangle(cornerRadius: 4)
+                                in: RoundedRectangle(cornerRadius: VistaRadius.sm)
                             )
                             .foregroundStyle(isSelected ? palette.accentInk : palette.ink)
                     }
@@ -675,9 +964,7 @@ struct PopoverView: View {
                 }
             }
         }
-        .padding(8)
-        .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+        .vistaCard(palette: palette)
     }
 
     private func labelFor<T>(_ value: T) -> String {
@@ -695,28 +982,29 @@ struct PopoverView: View {
                     let updatedStr = activeQuota.map { " · \(formattedTime($0.fetchedAt))" } ?? ""
                     let sessionWord = activeSummary.scannedFiles == 1 ? "session" : "sessions"
                     Text("\(activeSummary.scannedFiles) \(sessionWord) · \(String(format: "%.0f", activeSummary.scanDurationMs))ms\(updatedStr)")
-                        .font(.system(size: 10, design: .monospaced))
+                        .font(VistaTypography.labelMicro)
+                        .monospacedDigit()
                         .foregroundStyle(palette.mute)
                 } else {
                     Text("Preferences saved automatically")
-                        .font(.system(size: 10, design: .monospaced))
+                        .font(VistaTypography.labelMicro)
                         .foregroundStyle(palette.mute)
                 }
                 Spacer()
                 Button(action: { NSApplication.shared.terminate(nil) }) {
                     Text("Quit")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .font(VistaTypography.labelSm)
                         .foregroundStyle(palette.mute)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(palette.panel, in: RoundedRectangle(cornerRadius: 4))
-                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(palette.border, lineWidth: 1))
+                        .background(palette.panel, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+                        .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
             }
             if !uiState.showingSettings {
                 Text("SQLite history · Antigravity, OpenCode & Claude Code (Alpha)")
-                    .font(.system(size: 9, design: .monospaced))
+                    .font(VistaTypography.labelMicro)
                     .foregroundStyle(palette.mute.opacity(0.82))
             }
         }

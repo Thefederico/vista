@@ -11,6 +11,7 @@ struct DailyChartView: View {
     let palette: VistaPalette
 
     @StateObject private var uiState = DailyChartUIState()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func value(for counts: TokenCounts) -> Int64 {
         includeCache ? counts.total : counts.nonCachedTotal
@@ -25,30 +26,32 @@ struct DailyChartView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: VistaSpacing.itemGap) {
             HStack {
                 Text("7-DAY BURN")
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .tracking(0.8)
+                    .font(VistaTypography.sectionHeader)
+                    .tracking(0.6)
                     .foregroundStyle(palette.mute)
                 Spacer()
                 if let hovered = uiState.hoveredDay, let pt = points.first(where: { $0.dayStart == hovered }), hasAnyData {
                     let v = value(for: pt.counts)
                     Text("\(pt.label): \(VistaFormat.compactTokens(v)) (\(VistaFormat.exactTokens(v)))")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .font(VistaTypography.labelMicro)
+                        .monospacedDigit()
                         .foregroundStyle(palette.accent)
                 } else {
                     Text(!hasAnyData ? "NO DATA" : "PEAK \(VistaFormat.compactTokens(maxTokens))")
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .font(VistaTypography.labelMicro)
+                        .monospacedDigit()
                         .foregroundStyle(palette.mute)
                 }
             }
 
             if !hasAnyData {
                 Text("No 7-day token activity recorded.")
-                    .font(.system(size: 11))
+                    .font(VistaTypography.bodyCompact)
                     .foregroundStyle(palette.mute)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
             } else {
                 HStack(alignment: .bottom, spacing: 6) {
                     ForEach(points) { pt in
@@ -57,33 +60,34 @@ struct DailyChartView: View {
                         let isHovered = uiState.hoveredDay == pt.dayStart
                         VStack(spacing: 4) {
                             ZStack(alignment: .bottom) {
-                                RoundedRectangle(cornerRadius: 2)
+                                RoundedRectangle(cornerRadius: VistaRadius.sm)
                                     .fill(palette.inset)
                                     .frame(height: 38)
-                                RoundedRectangle(cornerRadius: 2)
-                                    .fill(isHovered ? palette.accent : palette.signal.opacity(0.85))
+                                RoundedRectangle(cornerRadius: VistaRadius.sm)
+                                    .fill(isHovered ? palette.accent : palette.primaryContainer)
                                     .frame(height: v > 0 ? max(3, 38 * ratio) : 2)
                             }
                             Text(String(pt.label.prefix(2)).uppercased())
-                                .font(.system(size: 8, weight: .medium, design: .monospaced))
+                                .font(VistaTypography.labelMicro)
                                 .foregroundStyle(isHovered ? palette.ink : palette.mute)
                         }
                         .frame(maxWidth: .infinity)
                         .contentShape(Rectangle())
                         .help("\(pt.label): \(VistaFormat.exactTokens(v)) tokens (\(pt.counts.turns) turns)")
                         .onHover { inside in
-                            if inside {
-                                uiState.hoveredDay = pt.dayStart
-                            } else if uiState.hoveredDay == pt.dayStart {
-                                uiState.hoveredDay = nil
+                            withAnimation(VistaMotion.hoverSnap(reduceMotion: reduceMotion)) {
+                                if inside {
+                                    uiState.hoveredDay = pt.dayStart
+                                } else if uiState.hoveredDay == pt.dayStart {
+                                    uiState.hoveredDay = nil
+                                }
                             }
                         }
                     }
                 }
+                .frame(minHeight: 54, alignment: .bottom)
             }
         }
-        .padding(10)
-        .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+        .vistaCard(palette: palette)
     }
 }

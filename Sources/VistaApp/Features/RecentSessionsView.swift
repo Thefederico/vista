@@ -7,36 +7,40 @@ struct RecentSessionsView: View {
     let palette: VistaPalette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: VistaSpacing.itemGap) {
             Text("RECENT SESSIONS")
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .tracking(0.8)
+                .font(VistaTypography.sectionHeader)
+                .tracking(0.6)
                 .foregroundStyle(palette.mute)
 
             if sessions.isEmpty {
-                Text("No local sessions found.")
-                    .font(.system(size: 11))
+                Text("No local sessions yet.")
+                    .font(VistaTypography.bodyCompact)
                     .foregroundStyle(palette.mute)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 ForEach(sessions.prefix(4)) { session in
-                    HStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: VistaSpacing.itemGap) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(session.title)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(VistaTypography.bodyCompact)
+                                .fontWeight(.medium)
                                 .foregroundStyle(palette.ink)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                             if let model = session.primaryModel {
                                 Text(VistaFormat.shortModelName(model))
-                                    .font(.system(size: 9, design: .monospaced))
+                                    .font(VistaTypography.labelMicro)
                                     .foregroundStyle(palette.mute)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
                             }
                         }
                         Spacer()
                         let tok = includeCache ? session.counts.total : session.counts.nonCachedTotal
                         Text(VistaFormat.compactTokens(tok))
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .font(VistaTypography.monoMetric)
+                            .monospacedDigit()
                             .foregroundStyle(palette.accent)
                     }
                     .padding(.vertical, 2)
@@ -44,8 +48,6 @@ struct RecentSessionsView: View {
                 }
             }
         }
-        .padding(10)
-        .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+        .vistaCard(palette: palette)
     }
 }

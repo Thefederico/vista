@@ -331,6 +331,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let button = item.button {
             button.target = self
             button.action = #selector(togglePopover(_:))
+            let fontSize = button.font?.pointSize ?? NSFont.systemFontSize
+            button.font = NSFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .medium)
             updateStatusButton()
         }
 
@@ -406,21 +408,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let activeSummary = store.tokens(for: scope)
         let summaryForBar = activeSummary.allTime.total > 0 ? activeSummary : store.tokens
         let todayCount = prefs.showCacheSeparately ? summaryForBar.today.total : summaryForBar.today.nonCachedTotal
-        button.title = StatusBarFormatter.statusTitle(
+        let title = StatusBarFormatter.statusTitle(
             mode: prefs.displayMode,
             bucket: bucket,
             todayTokens: todayCount
         )
+        button.title = title
         let showBadge = supportsQuota && LowQuotaBadge.shouldShowWarning(snapshot: quotaForBar, enabled: prefs.showLowQuotaBadge)
-        button.image = LowQuotaBadge.renderStatusIcon(
+        let icon = LowQuotaBadge.renderStatusIcon(
             fraction: bucket?.clampedFraction ?? 0.0,
             showWarningDot: showBadge
         )
+        button.image = icon
         button.imagePosition = prefs.displayMode == .iconOnly ? .imageOnly : .imageLeading
+        statusItem?.length = stableStatusItemLength(
+            mode: prefs.displayMode,
+            title: title,
+            font: button.font ?? NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium),
+            iconWidth: icon.size.width
+        )
         let sevenDayCount = prefs.showCacheSeparately ? summaryForBar.last7Days.total : summaryForBar.last7Days.nonCachedTotal
         let allTimeCount = prefs.showCacheSeparately ? summaryForBar.allTime.total : summaryForBar.allTime.nonCachedTotal
         let quotaTip = bucket.map { "\($0.name): \($0.remainingPercent)%" } ?? "\(scope.fullName) · No quota plan"
         button.toolTip = "\(quotaTip)\nToday: \(VistaFormat.exactTokens(todayCount)) tokens\n7 Days: \(VistaFormat.exactTokens(sevenDayCount)) tokens\nAll Time: \(VistaFormat.exactTokens(allTimeCount)) tokens"
+    }
+
+    private func stableStatusItemLength(
+        mode: MenuBarDisplayMode,
+        title: String,
+        font: NSFont,
+        iconWidth: CGFloat
+    ) -> CGFloat {
+        if mode == .iconOnly {
+            return ceil(iconWidth + 14)
+        }
+        let sampleTitle: String
+        switch mode {
+        case .quotaAndTokens:
+            sampleTitle = " 100% · 999.9M"
+        case .quotaOnly:
+            sampleTitle = " 100%"
+        case .tokensOnly:
+            sampleTitle = " 999.9M"
+        case .iconOnly:
+            sampleTitle = ""
+        }
+        let attrs: [NSAttributedString.Key: Any] = [.font: font]
+        let sampleWidth = (sampleTitle as NSString).size(withAttributes: attrs).width
+        let actualWidth = (title as NSString).size(withAttributes: attrs).width
+        return ceil(iconWidth + max(sampleWidth, actualWidth) + 18)
     }
 }
 
@@ -431,6 +467,7 @@ final class VistaStore: ObservableObject {
     @Published var combinedTokens: TokenSummary = .empty
     @Published var snapshotsByProvider: [ProviderID: ProviderSnapshot] = [:]
     @Published var quotaHistory: [QuotaHistoryPoint] = []
+    @Published var quotaHistoryByProvider: [ProviderID: [QuotaHistoryPoint]] = [:]
     @Published var quotaError: String?
     @Published var historyError: String?
     @Published var isRefreshing = false
@@ -443,6 +480,11 @@ final class VistaStore: ObservableObject {
             return snapshotsByProvider[.antigravity]
         }
         return snapshotsByProvider[pid]
+    }
+
+    func quotaHistory(for scope: ProviderScope) -> [QuotaHistoryPoint] {
+        let pid = scope.providerId ?? .antigravity
+        return quotaHistoryByProvider[pid] ?? (pid == .antigravity ? quotaHistory : [])
     }
 
     func tokens(for scope: ProviderScope) -> TokenSummary {
@@ -471,6 +513,7 @@ final class VistaStore: ObservableObject {
             let snapshots = await registry.refreshAll()
             let combinedRaw = await registry.loadCombinedTokens()
             let history = await registry.loadQuotaHistory(providerId: .antigravity, bucketId: nil, limit: 80)
+            let ocHistory = await registry.loadQuotaHistory(providerId: .opencode, bucketId: nil, limit: 80)
             let dbErr = await registry.historyError
             var byProvider: [ProviderID: ProviderSnapshot] = [:]
             var totalSessions = 0
@@ -503,6 +546,10 @@ final class VistaStore: ObservableObject {
                 self.snapshotsByProvider = byProvider
                 self.combinedTokens = combined
                 self.quotaHistory = history
+                self.quotaHistoryByProvider = [
+                    .antigravity: history,
+                    .opencode: ocHistory
+                ]
                 self.quota = agy?.quota
                 self.quotaError = agy?.quotaError
                 self.historyError = dbErr

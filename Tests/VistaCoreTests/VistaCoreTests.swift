@@ -24,6 +24,7 @@ struct VistaTestRunner {
         testAgyLocatorMissing()
         testHistoryStoreDeduplicationAndRetention()
         testOpenCodeProviderPlantedAndMissing()
+        await testOpenCodeQuotaFromAuthConfig()
         testClaudeCodeProviderAlphaPlantedAndMalformed()
         testProviderScopeMetadata()
         testHistoryStoreCombinedAndExporter()
@@ -31,7 +32,7 @@ struct VistaTestRunner {
         await testVistaUpdaterModule()
 
         if failures == 0 {
-            print("ALL 14 TEST SUITES PASSED (0 failures)")
+            print("ALL 15 TEST SUITES PASSED (0 failures)")
             exit(0)
         } else {
             print("\(failures) ASSERTION(S) FAILED")
@@ -309,7 +310,14 @@ struct VistaTestRunner {
 
         // Control: missing DB
         let missingURL = dir.appendingPathComponent("missing.db")
-        let missingProvider = OpenCodeProvider(databaseURL: missingURL)
+        let missingAuth = dir.appendingPathComponent("missing-auth.json")
+        let missingConfig = dir.appendingPathComponent("missing-config.json")
+        let missingProvider = OpenCodeProvider(
+            databaseURL: missingURL,
+            authURL: missingAuth,
+            configURL: missingConfig,
+            manualKeyProvider: { nil }
+        )
         expect(!missingProvider.capabilities.supportsQuota, "OpenCode supportsQuota is false")
         expect(!missingProvider.capabilities.isAlpha, "OpenCode isAlpha is false")
         if case .success(let emptySum) = missingProvider.scanTokens(now: Date()) {
@@ -386,6 +394,95 @@ struct VistaTestRunner {
             expect(false, "unexpected error: \(error)")
         }
         print("PASS: testOpenCodeProviderPlantedAndMissing")
+    }
+
+    static func testOpenCodeQuotaFromAuthConfig() async {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("vista-oc-quota-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: dir) }
+
+        do {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let dbURL = dir.appendingPathComponent("opencode.db")
+            let authURL = dir.appendingPathComponent("auth.json")
+            let configURL = dir.appendingPathComponent("opencode.json")
+
+            // 1. Key in auth.json ("opencode-go")
+            let authJSON = #"{"opencode-go":{"type":"api","key":"sk-go-test-123"}}"#
+            try authJSON.write(to: authURL, atomically: true, encoding: .utf8)
+
+            let sampleUsage = """
+            {
+              "usage": {
+                "rolling": { "status": "active", "percent": 25.0, "resetsAt": "2026-12-13T23:15:00Z" },
+                "weekly": { "status": "active", "percent": 40.0, "resetsAt": "2026-12-14T00:00:00Z" },
+                "monthly": { "status": "active", "percent": 10.0, "resetsAt": "2027-01-01T00:00:00Z" }
+              }
+            }
+            """.data(using: .utf8)!
+
+            let provider = OpenCodeProvider(
+                databaseURL: dbURL,
+                authURL: authURL,
+                configURL: configURL,
+                manualKeyProvider: { nil },
+                quotaFetcher: { key in
+                    await MainActor.run {
+                        expect(key == "sk-go-test-123", "resolved key from auth.json")
+                    }
+                    return sampleUsage
+                }
+            )
+            expect(provider.capabilities.supportsQuota, "OpenCode supportsQuota is true when auth.json has key")
+            if let res = await provider.fetchQuota(), case .success(let snap) = res {
+                expect(snap.groups.count == 1 && snap.groups[0].name == "OpenCode Go", "OpenCode Go group parsed")
+                expect(snap.groups[0].buckets.count == 3, "3 OpenCode quota buckets parsed")
+                expect(snap.groups[0].buckets[0].id == "opencode-5h" && snap.groups[0].buckets[0].remainingPercent == 75, "rolling remaining=75%")
+                expect(snap.groups[0].buckets[1].id == "opencode-weekly" && snap.groups[0].buckets[1].remainingPercent == 60, "weekly remaining=60%")
+                expect(snap.groups[0].buckets[2].id == "opencode-monthly" && snap.groups[0].buckets[2].remainingPercent == 90, "monthly remaining=90%")
+            } else {
+                expect(false, "fetchQuota should succeed with planted usage")
+            }
+
+            // 2. Manual token overrides auth.json and reports .manual source
+            let manualProvider = OpenCodeProvider(
+                databaseURL: dbURL,
+                authURL: authURL,
+                configURL: configURL,
+                manualKeyProvider: { "  sk-manual-999  " }
+            )
+            let manualResolved = manualProvider.resolveAPIKeyWithSource(environment: [:])
+            expect(manualResolved?.key == "sk-manual-999" && manualResolved?.source == .manual, "manual key overrides auth.json")
+            expect(manualProvider.capabilities.supportsQuota, "manual key enables quota")
+
+            // 3. Fallback to opencode.json when auth.json is absent
+            try fm.removeItem(at: authURL)
+            let configJSON = #"{"provider":{"opencode":{"options":{"apiKey":"sk-cfg-456"}}}}"#
+            try configJSON.write(to: configURL, atomically: true, encoding: .utf8)
+            let cfgProvider = OpenCodeProvider(databaseURL: dbURL, authURL: authURL, configURL: configURL, manualKeyProvider: { nil })
+            let cfgResolved = cfgProvider.resolveAPIKeyWithSource(environment: [:])
+            expect(cfgResolved?.key == "sk-cfg-456" && cfgResolved?.source == .configFile, "resolved key from opencode.json")
+
+            // 4. No key configured -> returns nil
+            try fm.removeItem(at: configURL)
+            let noKeyProvider = OpenCodeProvider(databaseURL: dbURL, authURL: authURL, configURL: configURL, manualKeyProvider: { nil })
+            expect(noKeyProvider.resolveAPIKey(environment: [:]) == nil, "nil key when no auth or config")
+            let nilQuota = await noKeyProvider.fetchQuota()
+            expect(nilQuota == nil, "fetchQuota returns nil when no key configured")
+
+            // 5. VistaPreferences persists opencodeApiKey
+            let suiteName = "vista-test-\(UUID().uuidString)"
+            if let suiteDefaults = UserDefaults(suiteName: suiteName) {
+                let prefs = VistaPreferences(defaults: suiteDefaults)
+                prefs.opencodeApiKey = "sk-saved-777"
+                let reloaded = VistaPreferences(defaults: suiteDefaults)
+                expect(reloaded.opencodeApiKey == "sk-saved-777", "VistaPreferences persists opencodeApiKey")
+                suiteDefaults.removePersistentDomain(forName: suiteName)
+            }
+        } catch {
+            expect(false, "unexpected error: \(error)")
+        }
+        print("PASS: testOpenCodeQuotaFromAuthConfig")
     }
 
     static func testClaudeCodeProviderAlphaPlantedAndMalformed() {

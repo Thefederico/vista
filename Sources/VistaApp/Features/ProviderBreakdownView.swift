@@ -25,49 +25,50 @@ struct ProviderBreakdownView: View {
         let items = rows
         let maxVal = max(1, items.map(\.tokens).max() ?? 1)
         if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("BY PROVIDER · \(window.label)")
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .tracking(0.8)
+            VStack(alignment: .leading, spacing: VistaSpacing.itemGap) {
+                Text("BY PROVIDER · \(window.label.uppercased())")
+                    .font(VistaTypography.sectionHeader)
+                    .tracking(0.6)
                     .foregroundStyle(palette.mute)
 
                 ForEach(items, id: \.id) { item in
-                    HStack(spacing: 6) {
+                    HStack(spacing: VistaSpacing.itemGap) {
                         HStack(spacing: 4) {
                             Text(item.name)
-                                .font(.system(size: 10, design: .monospaced))
+                                .font(VistaTypography.bodyCompact)
                                 .foregroundStyle(palette.ink)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
                             if item.isAlpha {
                                 Text("ALPHA")
-                                    .font(.system(size: 7, weight: .bold, design: .monospaced))
-                                    .padding(.horizontal, 3)
+                                    .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                                    .padding(.horizontal, 4)
                                     .padding(.vertical, 1)
-                                    .background(palette.accent.opacity(0.2), in: RoundedRectangle(cornerRadius: 2))
-                                    .foregroundStyle(palette.accent)
+                                    .background(palette.alphaSurface, in: Capsule())
+                                    .foregroundStyle(palette.alpha)
                             }
                         }
-                        .frame(width: 120, alignment: .leading)
+                        .frame(width: 124, alignment: .leading)
 
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
-                                RoundedRectangle(cornerRadius: 2).fill(palette.inset)
-                                RoundedRectangle(cornerRadius: 2)
-                                    .fill(item.isAlpha ? palette.accent.opacity(0.8) : palette.signal.opacity(0.85))
-                                    .frame(width: item.tokens > 0 ? max(3, geo.size.width * (Double(item.tokens) / Double(maxVal))) : 0)
+                                Capsule().fill(palette.inset)
+                                Capsule()
+                                    .fill(item.isAlpha ? palette.alpha.opacity(0.85) : palette.primaryContainer)
+                                    .frame(width: item.tokens > 0 ? max(4, geo.size.width * (Double(item.tokens) / Double(maxVal))) : 0)
                             }
                         }
-                        .frame(height: 5)
+                        .frame(height: 6)
 
                         Text(VistaFormat.compactTokens(item.tokens))
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .font(VistaTypography.monoMetric)
+                            .monospacedDigit()
                             .foregroundStyle(palette.mute)
                             .frame(width: 48, alignment: .trailing)
                     }
                 }
             }
-            .padding(10)
-            .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+            .vistaCard(palette: palette)
         }
     }
 }

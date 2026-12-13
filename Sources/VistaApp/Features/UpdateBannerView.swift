@@ -14,12 +14,12 @@ struct UpdateBannerView: View {
                     Image(systemName: "arrow.down.circle.fill")
                         .font(.system(size: 12))
                         .foregroundStyle(palette.accent)
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text("Update \(release.tagName) available")
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .font(VistaTypography.labelLg)
                             .foregroundStyle(palette.ink)
                         Text("Verified SHA-256 · Auto-relaunch")
-                            .font(.system(size: 9, design: .monospaced))
+                            .font(VistaTypography.labelMicro)
                             .foregroundStyle(palette.mute)
                     }
                     Spacer()
@@ -27,11 +27,12 @@ struct UpdateBannerView: View {
                         Task { await updater.installUpdate(release) }
                     }) {
                         Text("Update")
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .font(VistaTypography.labelSm)
+                            .fontWeight(.semibold)
                             .foregroundStyle(palette.accentInk)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(palette.accent, in: RoundedRectangle(cornerRadius: 4))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(palette.accent, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
                     }
                     .buttonStyle(.plain)
                 }
@@ -76,10 +77,10 @@ struct UpdateBannerView: View {
 
     private func bannerContainer<Content: View>(borderColor: Color, @ViewBuilder content: () -> Content) -> some View {
         content()
-            .padding(8)
+            .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(borderColor, lineWidth: 1))
+            .background(palette.panel, in: RoundedRectangle(cornerRadius: VistaRadius.regular))
+            .overlay(RoundedRectangle(cornerRadius: VistaRadius.regular).stroke(borderColor, lineWidth: 1))
     }
 }
 
@@ -89,30 +90,31 @@ struct UpdateSettingsSection: View {
     let palette: VistaPalette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: VistaSpacing.itemGap) {
             HStack {
                 Text("UPDATES")
-                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                    .tracking(0.8)
+                    .font(VistaTypography.sectionHeader)
+                    .tracking(0.6)
                     .foregroundStyle(palette.mute)
                 Spacer()
                 Text(versionLabel)
-                    .font(.system(size: 10, design: .monospaced))
+                    .font(VistaTypography.labelMicro)
+                    .monospacedDigit()
                     .foregroundStyle(palette.mute)
             }
 
             Button(action: { autoCheckUpdates.toggle() }) {
                 HStack {
                     Text("Check GitHub Releases automatically")
-                        .font(.system(size: 11))
+                        .font(VistaTypography.bodyCompact)
                         .foregroundStyle(palette.ink)
                     Spacer()
                     ZStack(alignment: autoCheckUpdates ? .trailing : .leading) {
-                        RoundedRectangle(cornerRadius: 9)
-                            .fill(autoCheckUpdates ? palette.signal.opacity(0.28) : palette.inset)
+                        Capsule()
+                            .fill(autoCheckUpdates ? palette.signalSurface : palette.inset)
                             .frame(width: 34, height: 18)
                             .overlay(
-                                RoundedRectangle(cornerRadius: 9)
+                                Capsule()
                                     .stroke(autoCheckUpdates ? palette.signal.opacity(0.7) : palette.border, lineWidth: 1)
                             )
                         Circle()
@@ -129,10 +131,8 @@ struct UpdateSettingsSection: View {
 
             actionRow
         }
-        .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.border, lineWidth: 1))
+        .vistaCard(palette: palette)
     }
 
     private var versionLabel: String {
@@ -207,13 +207,13 @@ struct UpdateSettingsSection: View {
                     Image(systemName: "arrow.down.circle")
                         .font(.system(size: 11))
                     Text("Install \(release.tagName) & Relaunch")
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .font(VistaTypography.labelLg)
                     Spacer()
                 }
                 .foregroundStyle(palette.accentInk)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
-                .background(palette.accent, in: RoundedRectangle(cornerRadius: 5))
+                .background(palette.accent, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
             }
             .buttonStyle(.plain)
 
@@ -228,14 +228,14 @@ struct UpdateSettingsSection: View {
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .font(.system(size: 11))
                     Text("Check for Updates")
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .font(VistaTypography.labelLg)
                     Spacer()
                 }
                 .foregroundStyle(palette.ink)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
-                .background(palette.inset, in: RoundedRectangle(cornerRadius: 5))
-                .overlay(RoundedRectangle(cornerRadius: 5).stroke(palette.border, lineWidth: 1))
+                .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+                .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border, lineWidth: 1))
             }
             .buttonStyle(.plain)
         }

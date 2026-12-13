@@ -1,9 +1,19 @@
 import Foundation
 import SQLite3
 
+public enum OpenCodeAuthSource: String, Sendable, Equatable {
+    case manual = "Manual token"
+    case authFile = "auth.json"
+    case configFile = "opencode.json"
+    case environment = "Environment"
+    case none = "Not found"
+}
+
 public enum OpenCodeProviderError: Error, LocalizedError, Sendable {
     case databaseNotFound(String)
     case openFailed(String)
+    case quotaRequestFailed(String)
+    case invalidQuotaResponse(String)
 
     public var errorDescription: String? {
         switch self {
@@ -11,8 +21,43 @@ public enum OpenCodeProviderError: Error, LocalizedError, Sendable {
             return "OpenCode database not found at \(path)."
         case .openFailed(let detail):
             return "Could not open opencode.db read-only: \(detail)"
+        case .quotaRequestFailed(let detail):
+            return "OpenCode quota request failed: \(detail)"
+        case .invalidQuotaResponse(let detail):
+            return "Could not parse OpenCode quota response: \(detail)"
         }
     }
+}
+
+private struct OpenCodeAuthEntry: Decodable {
+    let type: String?
+    let key: String?
+    let access: String?
+    let token: String?
+}
+
+private struct OpenCodeConfigFile: Decodable {
+    struct ProviderConfig: Decodable {
+        struct Options: Decodable {
+            let apiKey: String?
+        }
+        let options: Options?
+    }
+    let provider: [String: ProviderConfig]?
+}
+
+private struct OpenCodeGoUsageResponse: Decodable {
+    struct WindowInfo: Decodable {
+        let status: String?
+        let percent: Double?
+        let resetsAt: String?
+    }
+    struct Usage: Decodable {
+        let rolling: WindowInfo?
+        let weekly: WindowInfo?
+        let monthly: WindowInfo?
+    }
+    let usage: Usage?
 }
 
 private struct OpenCodeMessageData: Decodable {
@@ -43,27 +88,218 @@ private struct OpenCodeModelJSON: Decodable {
 
 public final class OpenCodeProvider: UsageProvider, @unchecked Sendable {
     public let providerId: ProviderID = .opencode
-    public let capabilities = ProviderCapabilities(
-        displayName: "OpenCode",
-        shortLabel: "OC",
-        supportsQuota: false,
-        isAlpha: false,
-        statusNote: "Reading ~/.local/share/opencode/opencode.db read-only. No quota plan configured."
-    )
-
-    public let databaseURL: URL
-
-    public static var defaultDatabaseURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".local/share/opencode/opencode.db")
+    public var capabilities: ProviderCapabilities {
+        let resolved = resolveAPIKeyWithSource()
+        let hasKey = resolved != nil
+        let statusNote: String
+        if let resolved {
+            statusNote = "Reading ~/.local/share/opencode/opencode.db & OpenCode Go usage (\(resolved.source.rawValue))."
+        } else {
+            statusNote = "Reading ~/.local/share/opencode/opencode.db read-only. No OpenCode Go key found in auth.json."
+        }
+        return ProviderCapabilities(
+            displayName: "OpenCode",
+            shortLabel: "OC",
+            supportsQuota: hasKey,
+            isAlpha: false,
+            statusNote: statusNote
+        )
     }
 
-    public init(databaseURL: URL = OpenCodeProvider.defaultDatabaseURL) {
+    public let databaseURL: URL
+    public let authURL: URL
+    public let configURL: URL
+    private let manualKeyProvider: (@Sendable () -> String?)?
+    private let quotaFetcher: (@Sendable (String) async throws -> Data)?
+
+    public static var defaultDatabaseURL: URL {
+        xdgDataHome().appendingPathComponent("opencode/opencode.db")
+    }
+
+    public static var defaultAuthURL: URL {
+        xdgDataHome().appendingPathComponent("opencode/auth.json")
+    }
+
+    public static var defaultConfigURL: URL {
+        xdgConfigHome().appendingPathComponent("opencode/opencode.json")
+    }
+
+    private static func xdgDataHome() -> URL {
+        if let raw = ProcessInfo.processInfo.environment["XDG_DATA_HOME"], !raw.isEmpty {
+            return URL(fileURLWithPath: raw, isDirectory: true)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/share", isDirectory: true)
+    }
+
+    private static func xdgConfigHome() -> URL {
+        if let raw = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"], !raw.isEmpty {
+            return URL(fileURLWithPath: raw, isDirectory: true)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config", isDirectory: true)
+    }
+
+    public init(
+        databaseURL: URL = OpenCodeProvider.defaultDatabaseURL,
+        authURL: URL = OpenCodeProvider.defaultAuthURL,
+        configURL: URL = OpenCodeProvider.defaultConfigURL,
+        manualKeyProvider: (@Sendable () -> String?)? = {
+            UserDefaults.standard.string(forKey: VistaPreferences.opencodeApiKeyStorageKey)
+        },
+        quotaFetcher: (@Sendable (String) async throws -> Data)? = nil
+    ) {
         self.databaseURL = databaseURL
+        self.authURL = authURL
+        self.configURL = configURL
+        self.manualKeyProvider = manualKeyProvider
+        self.quotaFetcher = quotaFetcher
+    }
+
+    public func resolveAPIKey(environment: [String: String] = ProcessInfo.processInfo.environment) -> String? {
+        resolveAPIKeyWithSource(environment: environment)?.key
+    }
+
+    public func resolveAPIKeyWithSource(
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> (key: String, source: OpenCodeAuthSource)? {
+        if let rawManual = manualKeyProvider?()?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawManual.isEmpty {
+            return (rawManual, .manual)
+        }
+
+        let decoder = JSONDecoder()
+        let preferredIDs = ["opencode-go", "opencode", "opencode-zen"]
+
+        if let data = try? Data(contentsOf: authURL),
+           let authMap = try? decoder.decode([String: OpenCodeAuthEntry].self, from: data) {
+            for pid in preferredIDs {
+                if let entry = authMap[pid] {
+                    for candidate in [entry.key, entry.access, entry.token] {
+                        if let trimmed = candidate?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty {
+                            return (trimmed, .authFile)
+                        }
+                    }
+                }
+            }
+        }
+
+        if let data = try? Data(contentsOf: configURL),
+           let cfg = try? decoder.decode(OpenCodeConfigFile.self, from: data),
+           let providers = cfg.provider {
+            for pid in preferredIDs {
+                if let rawKey = providers[pid]?.options?.apiKey?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !rawKey.isEmpty {
+                    return (rawKey, .configFile)
+                }
+            }
+        }
+
+        for envKey in ["OPENCODE_ZEN_API_KEY", "OPENCODE_API_KEY"] {
+            if let raw = environment[envKey]?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
+                return (raw, .environment)
+            }
+        }
+        return nil
     }
 
     public func fetchQuota() async -> Result<QuotaSnapshot, Error>? {
-        nil
+        guard let apiKey = resolveAPIKey() else {
+            return nil
+        }
+
+        do {
+            let data: Data
+            if let quotaFetcher {
+                data = try await quotaFetcher(apiKey)
+            } else {
+                data = try await Self.fetchUsageData(apiKey: apiKey)
+            }
+            let snapshot = try Self.parseQuotaResponse(data)
+            return .success(snapshot)
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private static func fetchUsageData(apiKey: String) async throws -> Data {
+        guard let url = URL(string: "https://opencode.ai/zen/go/v1/usage") else {
+            throw OpenCodeProviderError.quotaRequestFailed("Invalid usage endpoint URL.")
+        }
+        var request = URLRequest(url: url, timeoutInterval: 10)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            let bodySnippet = String(data: data, encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .prefix(160)
+            let detail = bodySnippet.map { $0.isEmpty ? "HTTP \(http.statusCode)" : "HTTP \(http.statusCode): \($0)" } ?? "HTTP \(http.statusCode)"
+            throw OpenCodeProviderError.quotaRequestFailed(detail)
+        }
+        return data
+    }
+
+    public static func parseQuotaResponse(_ data: Data, now: Date = Date()) throws -> QuotaSnapshot {
+        let decoded: OpenCodeGoUsageResponse
+        do {
+            decoded = try JSONDecoder().decode(OpenCodeGoUsageResponse.self, from: data)
+        } catch {
+            throw OpenCodeProviderError.invalidQuotaResponse(error.localizedDescription)
+        }
+
+        guard let usage = decoded.usage else {
+            throw OpenCodeProviderError.invalidQuotaResponse("Missing usage object.")
+        }
+
+        let isoFrac = ISO8601DateFormatter()
+        isoFrac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let isoStd = ISO8601DateFormatter()
+        isoStd.formatOptions = [.withInternetDateTime]
+
+        func parseDate(_ raw: String?) -> Date? {
+            guard let raw, !raw.isEmpty else { return nil }
+            return isoFrac.date(from: raw) ?? isoStd.date(from: raw)
+        }
+
+        var buckets: [QuotaBucket] = []
+        if let rolling = usage.rolling, let usedPct = rolling.percent {
+            buckets.append(QuotaBucket(
+                id: "opencode-5h",
+                name: "Five Hour Rolling",
+                window: "5h",
+                remainingFraction: 1.0 - (usedPct / 100.0),
+                resetTime: parseDate(rolling.resetsAt)
+            ))
+        }
+        if let weekly = usage.weekly, let usedPct = weekly.percent {
+            buckets.append(QuotaBucket(
+                id: "opencode-weekly",
+                name: "Weekly Limit",
+                window: "weekly",
+                remainingFraction: 1.0 - (usedPct / 100.0),
+                resetTime: parseDate(weekly.resetsAt)
+            ))
+        }
+        if let monthly = usage.monthly, let usedPct = monthly.percent {
+            buckets.append(QuotaBucket(
+                id: "opencode-monthly",
+                name: "Monthly Limit",
+                window: "monthly",
+                remainingFraction: 1.0 - (usedPct / 100.0),
+                resetTime: parseDate(monthly.resetsAt)
+            ))
+        }
+
+        guard !buckets.isEmpty else {
+            throw OpenCodeProviderError.invalidQuotaResponse("No quota windows returned.")
+        }
+
+        return QuotaSnapshot(
+            description: "OpenCode Go",
+            groups: [QuotaGroup(name: "OpenCode Go", buckets: buckets)],
+            fetchedAt: now
+        )
     }
 
     public func scanTokens(now: Date = Date()) -> Result<TokenSummary, Error> {
