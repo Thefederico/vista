@@ -40,12 +40,13 @@ struct PopoverView: View {
                 if uiState.showingSettings {
                     settingsView
                 } else if enableScroll {
+                    let maxScrollHeight = min(820, max(540, (NSScreen.main?.visibleFrame.height ?? 900) - 96))
                     ScrollView(.vertical, showsIndicators: true) {
                         VStack(alignment: .leading, spacing: 10) {
                             dashboardView
                         }
                     }
-                    .frame(maxHeight: 540)
+                    .frame(maxHeight: maxScrollHeight)
                 } else {
                     dashboardView
                 }
@@ -81,7 +82,8 @@ struct PopoverView: View {
                 .tracking(1.1)
                 .foregroundStyle(palette.ink)
 
-            if !uiState.showingSettings && prefs.selectedProvider.isAlpha {
+            let headerAlpha = activeSnapshot?.capabilities.isAlpha ?? prefs.selectedProvider.isAlpha
+            if !uiState.showingSettings && headerAlpha {
                 Text("ALPHA")
                     .font(.system(size: 8, weight: .bold, design: .monospaced))
                     .padding(.horizontal, 5)
@@ -150,8 +152,12 @@ struct PopoverView: View {
         activeSupportsQuota ? (activeSnapshot?.quotaError ?? store.quotaError) : nil
     }
 
+    private var activeScanError: String? {
+        activeSnapshot?.scanError
+    }
+
     private var statusDotColor: Color {
-        if activeQuotaError != nil { return palette.danger }
+        if activeQuotaError != nil || activeScanError != nil { return palette.danger }
         if activeSupportsQuota && LowQuotaBadge.shouldShowWarning(snapshot: activeQuota, enabled: prefs.showLowQuotaBadge) {
             return palette.danger
         }
@@ -215,6 +221,21 @@ struct PopoverView: View {
                     .font(.system(size: 10))
                     .foregroundStyle(palette.danger)
                 Text("SQLite history unavailable: \(dbErr)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(palette.mute)
+                    .lineLimit(2)
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+        }
+
+        if let scanErr = activeScanError {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(palette.danger)
+                Text("Scan error: \(scanErr)")
                     .font(.system(size: 10))
                     .foregroundStyle(palette.mute)
                     .lineLimit(2)
@@ -492,7 +513,8 @@ struct PopoverView: View {
                         .help("\(item.model): \(VistaFormat.exactTokens(itemVal)) tokens (\(item.counts.turns) turns)")
                     }
                     if sortedModels.count > 3 {
-                        Text("+\(sortedModels.count - 3) more models")
+                        let extra = sortedModels.count - 3
+                        Text("+\(extra) more \(extra == 1 ? "model" : "models")")
                             .font(.system(size: 9, design: .monospaced))
                             .foregroundStyle(palette.mute.opacity(0.8))
                     }

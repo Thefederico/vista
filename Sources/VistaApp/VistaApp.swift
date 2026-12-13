@@ -394,22 +394,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateStatusButton() {
         guard let button = statusItem?.button else { return }
-        let bucket = StatusBarFormatter.selectPrimaryBucket(from: store.quota, target: prefs.quotaTarget)
-        let todayCount = prefs.showCacheSeparately ? store.tokens.today.total : store.tokens.today.nonCachedTotal
+        let scope = prefs.selectedProvider
+        let activeSnapshot = store.snapshot(for: scope)
+        let supportsQuota = activeSnapshot?.capabilities.supportsQuota ?? (scope == .all || scope == .antigravity)
+        let quotaForBar = supportsQuota ? (activeSnapshot?.quota ?? store.quota) : nil
+        let bucket = StatusBarFormatter.selectPrimaryBucket(from: quotaForBar, target: prefs.quotaTarget)
+
+        let activeSummary = store.tokens(for: scope)
+        let summaryForBar = activeSummary.allTime.total > 0 ? activeSummary : store.tokens
+        let todayCount = prefs.showCacheSeparately ? summaryForBar.today.total : summaryForBar.today.nonCachedTotal
         button.title = StatusBarFormatter.statusTitle(
             mode: prefs.displayMode,
             bucket: bucket,
             todayTokens: todayCount
         )
-        let showBadge = LowQuotaBadge.shouldShowWarning(snapshot: store.quota, enabled: prefs.showLowQuotaBadge)
+        let showBadge = supportsQuota && LowQuotaBadge.shouldShowWarning(snapshot: quotaForBar, enabled: prefs.showLowQuotaBadge)
         button.image = LowQuotaBadge.renderStatusIcon(
             fraction: bucket?.clampedFraction ?? 0.0,
             showWarningDot: showBadge
         )
         button.imagePosition = prefs.displayMode == .iconOnly ? .imageOnly : .imageLeading
-        let sevenDayCount = prefs.showCacheSeparately ? store.tokens.last7Days.total : store.tokens.last7Days.nonCachedTotal
-        let allTimeCount = prefs.showCacheSeparately ? store.tokens.allTime.total : store.tokens.allTime.nonCachedTotal
-        let quotaTip = bucket.map { "\($0.name): \($0.remainingPercent)%" } ?? "Quota unavailable"
+        let sevenDayCount = prefs.showCacheSeparately ? summaryForBar.last7Days.total : summaryForBar.last7Days.nonCachedTotal
+        let allTimeCount = prefs.showCacheSeparately ? summaryForBar.allTime.total : summaryForBar.allTime.nonCachedTotal
+        let quotaTip = bucket.map { "\($0.name): \($0.remainingPercent)%" } ?? "\(scope.fullName) · No quota plan"
         button.toolTip = "\(quotaTip)\nToday: \(VistaFormat.exactTokens(todayCount)) tokens\n7 Days: \(VistaFormat.exactTokens(sevenDayCount)) tokens\nAll Time: \(VistaFormat.exactTokens(allTimeCount)) tokens"
     }
 }
