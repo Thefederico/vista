@@ -19,7 +19,7 @@ public struct ReleaseInstaller: Sendable {
     public func downloadAndStage(
         release: ReleaseInfo,
         client: GitHubReleaseClient,
-        expectedBundleIdentifier: String? = "com.vista.app",
+        expectedBundleIdentifier: String? = "dev.vista.antigravity",
         progressHandler: (@Sendable (Double?) -> Void)? = nil
     ) async throws -> DownloadedUpdate {
         let fm = FileManager.default

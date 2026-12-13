@@ -108,7 +108,7 @@ extension VistaTestRunner {
             try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: execURL.path)
 
             let plist: [String: Any] = [
-                "CFBundleIdentifier": "com.vista.app",
+                "CFBundleIdentifier": "dev.vista.antigravity",
                 "CFBundleExecutable": "VistaApp",
                 "CFBundleShortVersionString": "0.2.0"
             ]
@@ -129,7 +129,7 @@ extension VistaTestRunner {
             let extractDir = tempRoot.appendingPathComponent("extracted", isDirectory: true)
             try fm.createDirectory(at: extractDir, withIntermediateDirectories: true)
             try ReleaseInstaller.extractZip(at: zipURL, to: extractDir)
-            let validatedApp = try ReleaseInstaller.locateAndValidateAppBundle(in: extractDir, expectedBundleIdentifier: "com.vista.app")
+            let validatedApp = try ReleaseInstaller.locateAndValidateAppBundle(in: extractDir, expectedBundleIdentifier: "dev.vista.antigravity")
             expect(validatedApp.lastPathComponent == "Vista.app", "validated extracted Vista.app")
         } catch {
             expect(false, "installer test failed: \(error)")

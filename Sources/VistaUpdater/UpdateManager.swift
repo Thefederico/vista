@@ -96,7 +96,8 @@ public final class UpdateManager: ObservableObject {
             state = .downloading(release, progress: 0)
             let staged = try await installer.downloadAndStage(
                 release: release,
-                client: client
+                client: client,
+                expectedBundleIdentifier: bundle.bundleIdentifier ?? "dev.vista.antigravity"
             ) { [weak self] progress in
                 Task { @MainActor in
                     guard let self, case .downloading = self.state else { return }
