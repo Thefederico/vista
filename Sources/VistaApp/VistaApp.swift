@@ -233,43 +233,46 @@ struct VistaMain {
 
     @MainActor
     static func renderMenuBarStrip(to path: String) {
-        let strip = VStack(alignment: .leading, spacing: 10) {
-            Text("MACOS MENU BAR MODES")
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .tracking(1.0)
-                .foregroundStyle(Color(red: 0.561, green: 0.639, blue: 0.749))
+        let palette = VistaPalette.forTheme(.instrument)
+        let rows: [(label: String, text: String, state: MenuBarIconState, isTemplate: Bool)] = [
+            ("Normal (≥45%)", "85% · 10.9M", .quota(fraction: 0.85, showWarningDot: false), true),
+            ("Medium (<45%)", "42% · 10.9M", .quota(fraction: 0.42, showWarningDot: false), true),
+            ("Low-Quota Alert (<20%)", "14% · 10.9M", .quota(fraction: 0.14, showWarningDot: true), false),
+            ("Error / Offline", "--", .offline, true),
+            ("Syncing", "1.4M", .syncing, true)
+        ]
 
-            ForEach([
-                ("Both (92% · 10.9M)", " 92% · 10.9M", 0.92, false),
-                ("Quota (92%)", " 92%", 0.92, false),
-                ("Tokens (10.9M)", " 10.9M", 0.92, false),
-                ("Icon only", "", 0.92, false),
-                ("Low-Quota Alert (14% · 10.9M)", " 14% · 10.9M", 0.14, true)
-            ], id: \.0) { row in
+        let strip = VStack(alignment: .leading, spacing: 10) {
+            Text("MACOS MENU BAR STATES")
+                .font(VistaTypography.sectionHeader)
+                .tracking(0.6)
+                .foregroundStyle(palette.mute)
+
+            ForEach(rows, id: \.label) { row in
                 HStack {
-                    Text(row.0)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(Color(red: 0.561, green: 0.639, blue: 0.749))
+                    Text(row.label)
+                        .font(VistaTypography.bodyCompact)
+                        .foregroundStyle(palette.mute)
                     Spacer()
-                    HStack(spacing: 4) {
-                        Image(nsImage: LowQuotaBadge.renderStatusIcon(fraction: row.2, showWarningDot: row.3))
-                            .renderingMode(row.3 ? .original : .template)
-                            .foregroundStyle(Color.white)
-                        if !row.1.isEmpty {
-                            Text(row.1.trimmingCharacters(in: .whitespaces))
-                                .font(.system(size: 12, weight: .medium, design: .monospaced))
-                                .foregroundStyle(Color.white)
-                        }
+                    HStack(spacing: 5) {
+                        Image(nsImage: LowQuotaBadge.renderStatusIcon(state: row.state))
+                            .renderingMode(row.isTemplate ? .template : .original)
+                            .foregroundStyle(palette.ink)
+                        Text(row.text)
+                            .font(VistaTypography.monoMetric)
+                            .monospacedDigit()
+                            .foregroundStyle(palette.ink)
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 5))
+                    .background(palette.panel, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+                    .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border, lineWidth: 1))
                 }
             }
         }
         .padding(14)
-        .frame(width: 376)
-        .background(Color(red: 0.043, green: 0.071, blue: 0.125))
+        .frame(width: VistaSpacing.popoverWidth)
+        .background(palette.bg)
         .preferredColorScheme(.dark)
 
         let renderer = ImageRenderer(content: strip)
@@ -415,10 +418,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         button.title = title
         let showBadge = supportsQuota && LowQuotaBadge.shouldShowWarning(snapshot: quotaForBar, enabled: prefs.showLowQuotaBadge)
-        let icon = LowQuotaBadge.renderStatusIcon(
-            fraction: bucket?.clampedFraction ?? 0.0,
-            showWarningDot: showBadge
-        )
+        let iconState: MenuBarIconState
+        if store.isRefreshing && quotaForBar == nil && todayCount == 0 {
+            iconState = .syncing
+        } else if supportsQuota && quotaForBar == nil && (activeSnapshot?.quotaError ?? store.quotaError) != nil {
+            iconState = .offline
+        } else {
+            iconState = .quota(fraction: bucket?.clampedFraction ?? 0.0, showWarningDot: showBadge)
+        }
+        let icon = LowQuotaBadge.renderStatusIcon(state: iconState)
         button.image = icon
         button.imagePosition = prefs.displayMode == .iconOnly ? .imageOnly : .imageLeading
         statusItem?.length = stableStatusItemLength(

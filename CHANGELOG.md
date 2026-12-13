@@ -5,6 +5,19 @@ All notable changes to Vista will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-13
+
+### Added
+- **Vista macOS Design System** (`DESIGN.md` & `.stitch.json` linked to Stitch project `17676544436984451341`).
+- **"El Mirador Óptico" brand mark & menu bar icon** (`VistaMarkView` in popover header and 5-state `MenuBarIconState` in `LowQuotaBadge`: normal, medium, critical with alert dot, offline, and syncing).
+- **macOS App Icon (`AppIcon.icns`)** generated via `scripts/generate-icon.swift` and bundled into `Vista.app` by `scripts/build-app.sh`.
+- **Interactive hover states & spatial stability**: `VistaIconButton`, `VistaGhostDangerButton`, `VistaSegmentedPillModifier` (`80ms` hover-snap), fixed-height `QuotaHistoryView` (`64pt`) and `DailyChartView` (`84pt`) with zero layout shift, and hover feedback on recent sessions.
+
+### Changed
+- Updated `ProviderScope` and `TokenWindow` labels in `VistaSettings` to Title Case (`All`, `Antigravity`, `OpenCode`, `Claude`, `Today`, `7 Days`, `All Time`).
+- Unified typography across `UpdateBannerView`, `ProviderBreakdownView`, and token pills using `VistaTypography`.
+- Updated `docs/screenshot.png` to reflect the Stitch-aligned Instrument theme.
+
 ## [0.2.2] - 2026-12-13
 
 ### Fixed

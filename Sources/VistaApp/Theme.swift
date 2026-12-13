@@ -9,9 +9,9 @@ enum VistaSpacing {
     static let itemGap: CGFloat = 8
     static let cardPad: CGFloat = 12
     static let popoverGutter: CGFloat = 12
-    static let sectionGap: CGFloat = 10
+    static let sectionGap: CGFloat = 12
     static let popoverWidth: CGFloat = 376
-    static let headerHeight: CGFloat = 36
+    static let headerHeight: CGFloat = 32
     static let segmentedHeight: CGFloat = 28
     static let footerHeight: CGFloat = 32
 }
@@ -199,5 +199,163 @@ struct VistaCardModifier: ViewModifier {
 extension View {
     func vistaCard(palette: VistaPalette, borderColor: Color? = nil) -> some View {
         modifier(VistaCardModifier(palette: palette, borderColor: borderColor))
+    }
+}
+
+// MARK: - Brand Mark ("El Mirador Óptico")
+
+struct VistaMarkView: View {
+    let strokeColor: Color
+    let barColor: Color
+    var size: CGFloat = 16
+
+    var body: some View {
+        Canvas { context, canvasSize in
+            let sx = canvasSize.width / 24.0
+            let sy = canvasSize.height / 24.0
+            let s = min(sx, sy)
+
+            var frame = Path()
+            frame.move(to: CGPoint(x: 3 * s, y: 6.5 * s))
+            frame.addCurve(
+                to: CGPoint(x: 5.5 * s, y: 4 * s),
+                control1: CGPoint(x: 3 * s, y: 5.11929 * s),
+                control2: CGPoint(x: 4.11929 * s, y: 4 * s)
+            )
+            frame.addLine(to: CGPoint(x: 8.2 * s, y: 4 * s))
+            frame.addLine(to: CGPoint(x: 12.0 * s, y: 8.2 * s))
+            frame.addLine(to: CGPoint(x: 15.8 * s, y: 4 * s))
+            frame.addLine(to: CGPoint(x: 18.5 * s, y: 4 * s))
+            frame.addCurve(
+                to: CGPoint(x: 21 * s, y: 6.5 * s),
+                control1: CGPoint(x: 19.8807 * s, y: 4 * s),
+                control2: CGPoint(x: 21 * s, y: 5.11929 * s)
+            )
+            frame.addLine(to: CGPoint(x: 21 * s, y: 17.5 * s))
+            frame.addCurve(
+                to: CGPoint(x: 18.5 * s, y: 20 * s),
+                control1: CGPoint(x: 21 * s, y: 18.8807 * s),
+                control2: CGPoint(x: 19.8807 * s, y: 20 * s)
+            )
+            frame.addLine(to: CGPoint(x: 5.5 * s, y: 20 * s))
+            frame.addCurve(
+                to: CGPoint(x: 3 * s, y: 17.5 * s),
+                control1: CGPoint(x: 4.11929 * s, y: 20 * s),
+                control2: CGPoint(x: 3 * s, y: 18.8807 * s)
+            )
+            frame.closeSubpath()
+
+            context.stroke(
+                frame,
+                with: .color(strokeColor),
+                style: StrokeStyle(lineWidth: 2.25 * s, lineCap: .round, lineJoin: .round)
+            )
+
+            let barRect = CGRect(x: 6.5 * s, y: 13.5 * s, width: 11 * s, height: 2.5 * s)
+            let barPath = RoundedRectangle(cornerRadius: 1.25 * s).path(in: barRect)
+            context.fill(barPath, with: .color(barColor))
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+// MARK: - Interactive Controls (80ms hover-snap)
+
+private final class HoverUIState: ObservableObject {
+    @Published var isHovered = false
+}
+
+struct VistaIconButton<Content: View>: View {
+    let palette: VistaPalette
+    var isActive: Bool = false
+    var tint: Color? = nil
+    let action: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    @StateObject private var hoverState = HoverUIState()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            content()
+                .foregroundStyle(isActive ? palette.ink : (hoverState.isHovered ? palette.ink : (tint ?? palette.mute)))
+                .frame(width: 26, height: 26)
+                .background(
+                    (isActive || hoverState.isHovered) ? palette.inset : Color.clear,
+                    in: RoundedRectangle(cornerRadius: VistaRadius.sm)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: VistaRadius.sm))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(VistaMotion.hoverSnap(reduceMotion: reduceMotion)) {
+                hoverState.isHovered = hovering
+            }
+        }
+    }
+}
+
+struct VistaGhostDangerButton: View {
+    let title: String
+    let palette: VistaPalette
+    let action: () -> Void
+
+    @StateObject private var hoverState = HoverUIState()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(VistaTypography.labelSm)
+                .foregroundStyle(hoverState.isHovered ? palette.danger : palette.mute)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(
+                    hoverState.isHovered ? palette.dangerSurface : Color.clear,
+                    in: RoundedRectangle(cornerRadius: VistaRadius.sm)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: VistaRadius.sm)
+                        .stroke(hoverState.isHovered ? palette.danger.opacity(0.35) : palette.border, lineWidth: 1)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: VistaRadius.sm))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(VistaMotion.hoverSnap(reduceMotion: reduceMotion)) {
+                hoverState.isHovered = hovering
+            }
+        }
+    }
+}
+
+struct VistaSegmentedPillModifier: ViewModifier {
+    let isSelected: Bool
+    let palette: VistaPalette
+    var cornerRadius: CGFloat = VistaRadius.sm
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                Group {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: cornerRadius)
+                            .fill(palette.elevated)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: cornerRadius)
+                                    .stroke(palette.border.opacity(0.75), lineWidth: 0.5)
+                            )
+                            .shadow(color: Color.black.opacity(0.12), radius: 2, x: 0, y: 1)
+                    } else {
+                        Color.clear
+                    }
+                }
+            )
+    }
+}
+
+extension View {
+    func vistaSegmentedPill(isSelected: Bool, palette: VistaPalette, cornerRadius: CGFloat = VistaRadius.sm) -> some View {
+        modifier(VistaSegmentedPillModifier(isSelected: isSelected, palette: palette, cornerRadius: cornerRadius))
     }
 }

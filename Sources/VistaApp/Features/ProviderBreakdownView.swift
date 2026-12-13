@@ -41,8 +41,8 @@ struct ProviderBreakdownView: View {
                                 .truncationMode(.tail)
                             if item.isAlpha {
                                 Text("ALPHA")
-                                    .font(.system(size: 8, weight: .semibold, design: .monospaced))
-                                    .padding(.horizontal, 4)
+                                    .font(VistaTypography.labelMicro)
+                                    .padding(.horizontal, 5)
                                     .padding(.vertical, 1)
                                     .background(palette.alphaSurface, in: Capsule())
                                     .foregroundStyle(palette.alpha)

@@ -31,6 +31,12 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/VistaApp"
 chmod +x "$MACOS_DIR/VistaApp"
 
+ICONSET_TMP="$(mktemp -d)/Vista.iconset"
+if swift "$ROOT_DIR/scripts/generate-icon.swift" "$ICONSET_TMP" && command -v iconutil >/dev/null 2>&1; then
+    iconutil -c icns "$ICONSET_TMP" -o "$RESOURCES_DIR/AppIcon.icns" || true
+fi
+rm -rf "$(dirname "$ICONSET_TMP")"
+
 cat > "$CONTENTS_DIR/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -40,6 +46,8 @@ cat > "$CONTENTS_DIR/Info.plist" << EOF
     <string>en</string>
     <key>CFBundleExecutable</key>
     <string>VistaApp</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>dev.vista.antigravity</string>
     <key>CFBundleInfoDictionaryVersion</key>

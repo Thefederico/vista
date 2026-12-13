@@ -97,7 +97,7 @@ struct PopoverView: View {
     }
 
     private var scrollHeight: CGFloat {
-        min(660, max(500, (NSScreen.main?.visibleFrame.height ?? 900) - 180))
+        min(580, max(480, (NSScreen.main?.visibleFrame.height ?? 900) - 180))
     }
 
     @MainActor
@@ -117,9 +117,18 @@ struct PopoverView: View {
 
     private var headerBar: some View {
         HStack(spacing: VistaSpacing.itemGap) {
-            Circle()
-                .fill(statusDotColor)
-                .frame(width: 8, height: 8)
+            ZStack(alignment: .topTrailing) {
+                VistaMarkView(
+                    strokeColor: palette.accent,
+                    barColor: palette.primaryContainer,
+                    size: 16
+                )
+                Circle()
+                    .fill(statusDotColor)
+                    .frame(width: 6, height: 6)
+                    .overlay(Circle().stroke(palette.bg, lineWidth: 1))
+                    .offset(x: 2, y: -2)
+            }
             Text(uiState.showingSettings ? "Vista · Settings" : "Vista · \(prefs.selectedProvider.fullName)")
                 .font(VistaTypography.titleScope)
                 .foregroundStyle(palette.ink)
@@ -154,17 +163,21 @@ struct PopoverView: View {
             Spacer()
 
             if !uiState.showingSettings {
-                Button(action: copySummaryToClipboard) {
+                VistaIconButton(
+                    palette: palette,
+                    tint: uiState.copiedSummary ? palette.signal : palette.mute,
+                    action: copySummaryToClipboard
+                ) {
                     Image(systemName: uiState.copiedSummary ? "checkmark" : "doc.on.doc")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(uiState.copiedSummary ? palette.signal : palette.mute)
-                        .frame(width: 24, height: 24)
-                        .background(palette.inset.opacity(0.6), in: RoundedRectangle(cornerRadius: VistaRadius.sm))
                 }
-                .buttonStyle(.plain)
                 .help("Copy quota & token summary")
 
-                Button(action: { store.refreshAll() }) {
+                VistaIconButton(
+                    palette: palette,
+                    tint: palette.accent,
+                    action: { store.refreshAll() }
+                ) {
                     TimelineView(.animation(paused: !store.isRefreshing)) { context in
                         let angle = store.isRefreshing
                             ? (context.date.timeIntervalSinceReferenceDate / 0.9)
@@ -172,32 +185,27 @@ struct PopoverView: View {
                             : 0
                         Image(systemName: "arrow.clockwise")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(palette.accent)
-                            .frame(width: 24, height: 24)
-                            .background(palette.inset.opacity(0.6), in: RoundedRectangle(cornerRadius: VistaRadius.sm))
                             .rotationEffect(.degrees(angle))
                     }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .help("Refresh quota & local transcripts")
             }
 
-            Button(action: {
-                withAnimation(VistaMotion.stateChange(reduceMotion: reduceMotion)) {
-                    uiState.showingSettings.toggle()
+            VistaIconButton(
+                palette: palette,
+                isActive: uiState.showingSettings,
+                action: {
+                    withAnimation(VistaMotion.stateChange(reduceMotion: reduceMotion)) {
+                        uiState.showingSettings.toggle()
+                    }
                 }
-            }) {
+            ) {
                 Image(systemName: uiState.showingSettings ? "xmark" : "slider.horizontal.3")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(uiState.showingSettings ? palette.accent : palette.mute)
-                    .frame(width: 24, height: 24)
-                    .background(palette.inset.opacity(0.6), in: RoundedRectangle(cornerRadius: VistaRadius.sm))
             }
-            .buttonStyle(.plain)
             .help(uiState.showingSettings ? "Back to dashboard" : "Preferences")
         }
-        .frame(height: 26)
+        .frame(height: VistaSpacing.headerHeight)
     }
 
     private var activeSnapshot: ProviderSnapshot? {
@@ -234,7 +242,7 @@ struct PopoverView: View {
     }
 
     private var providerSwitcherBar: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 2) {
             ForEach(ProviderScope.allCases) { scope in
                 let isSelected = prefs.selectedProvider == scope
                 let isAlpha = scope.providerId.flatMap { store.snapshotsByProvider[$0]?.capabilities.isAlpha } ?? scope.isAlpha
@@ -246,19 +254,17 @@ struct PopoverView: View {
                             .font(VistaTypography.labelSm)
                             .fontWeight(isSelected ? .semibold : .medium)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.9)
                         if isAlpha {
                             Text("α")
                                 .font(VistaTypography.labelMicro)
-                                .foregroundStyle(isSelected ? palette.accentInk : palette.alpha)
+                                .foregroundStyle(isSelected ? palette.accent : palette.alpha)
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 22)
                     .contentShape(Rectangle())
-                    .background(
-                        isSelected ? palette.accent : Color.clear,
-                        in: RoundedRectangle(cornerRadius: VistaRadius.sm)
-                    )
-                    .foregroundStyle(isSelected ? palette.accentInk : palette.mute)
+                    .vistaSegmentedPill(isSelected: isSelected, palette: palette)
+                    .foregroundStyle(isSelected ? palette.ink : palette.mute)
                 }
                 .buttonStyle(.plain)
             }
@@ -552,21 +558,19 @@ struct PopoverView: View {
                             }
                         }) {
                             Text(win.label)
-                                .font(VistaTypography.labelSm)
+                                .font(VistaTypography.labelMicro)
                                 .fontWeight(isSelected ? .semibold : .medium)
-                                .padding(.horizontal, 7)
+                                .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(
-                                    isSelected ? palette.accent : Color.clear,
-                                    in: RoundedRectangle(cornerRadius: VistaRadius.sm)
-                                )
-                                .foregroundStyle(isSelected ? palette.accentInk : palette.mute)
+                                .vistaSegmentedPill(isSelected: isSelected, palette: palette, cornerRadius: VistaRadius.xs)
+                                .foregroundStyle(isSelected ? palette.accent : palette.mute)
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 .padding(2)
-                .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.regular))
+                .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+                .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border, lineWidth: 1))
             }
 
             let heroTotal = prefs.showCacheSeparately ? activeTokenCounts.total : activeTokenCounts.nonCachedTotal
@@ -646,13 +650,13 @@ struct PopoverView: View {
     }
 
     private func tokenPill(_ label: String, _ value: Int64) -> some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 4) {
             Text(label)
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .font(VistaTypography.labelMicro)
                 .foregroundStyle(palette.mute)
                 .lineLimit(1)
             Text(VistaFormat.compactTokens(value))
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .font(VistaTypography.monoMetric)
                 .monospacedDigit()
                 .foregroundStyle(palette.ink)
                 .lineLimit(1)
@@ -661,6 +665,7 @@ struct PopoverView: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
         .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+        .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border.opacity(0.6), lineWidth: 0.5))
     }
 
     private var settingsView: some View {
@@ -940,7 +945,7 @@ struct PopoverView: View {
                 .font(VistaTypography.sectionHeader)
                 .tracking(0.6)
                 .foregroundStyle(palette.mute)
-            HStack(spacing: 4) {
+            HStack(spacing: 2) {
                 ForEach(Array(T.allCases)) { option in
                     let isSelected = selection.wrappedValue == option
                     Button(action: {
@@ -952,17 +957,18 @@ struct PopoverView: View {
                             .font(VistaTypography.labelSm)
                             .fontWeight(isSelected ? .semibold : .medium)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
-                            .background(
-                                isSelected ? palette.accent : palette.inset,
-                                in: RoundedRectangle(cornerRadius: VistaRadius.sm)
-                            )
-                            .foregroundStyle(isSelected ? palette.accentInk : palette.ink)
+                            .vistaSegmentedPill(isSelected: isSelected, palette: palette)
+                            .foregroundStyle(isSelected ? palette.ink : palette.mute)
                     }
                     .buttonStyle(.plain)
                 }
             }
+            .padding(2)
+            .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.regular))
+            .overlay(RoundedRectangle(cornerRadius: VistaRadius.regular).stroke(palette.border, lineWidth: 1))
         }
         .vistaCard(palette: palette)
     }
@@ -991,21 +997,16 @@ struct PopoverView: View {
                         .foregroundStyle(palette.mute)
                 }
                 Spacer()
-                Button(action: { NSApplication.shared.terminate(nil) }) {
-                    Text("Quit")
-                        .font(VistaTypography.labelSm)
-                        .foregroundStyle(palette.mute)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(palette.panel, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
-                        .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border, lineWidth: 1))
+                VistaGhostDangerButton(title: "Quit", palette: palette) {
+                    NSApplication.shared.terminate(nil)
                 }
-                .buttonStyle(.plain)
             }
             if !uiState.showingSettings {
-                Text("SQLite history · Antigravity, OpenCode & Claude Code (Alpha)")
+                Text("Local SQLite · Antigravity, OpenCode & Claude")
                     .font(VistaTypography.labelMicro)
                     .foregroundStyle(palette.mute.opacity(0.82))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
         }
     }

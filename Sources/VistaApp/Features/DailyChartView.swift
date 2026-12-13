@@ -51,7 +51,7 @@ struct DailyChartView: View {
                 Text("No 7-day token activity recorded.")
                     .font(VistaTypography.bodyCompact)
                     .foregroundStyle(palette.mute)
-                    .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .leading)
             } else {
                 HStack(alignment: .bottom, spacing: 6) {
                     ForEach(points) { pt in
@@ -62,10 +62,10 @@ struct DailyChartView: View {
                             ZStack(alignment: .bottom) {
                                 RoundedRectangle(cornerRadius: VistaRadius.sm)
                                     .fill(palette.inset)
-                                    .frame(height: 38)
+                                    .frame(height: 60)
                                 RoundedRectangle(cornerRadius: VistaRadius.sm)
                                     .fill(isHovered ? palette.accent : palette.primaryContainer)
-                                    .frame(height: v > 0 ? max(3, 38 * ratio) : 2)
+                                    .frame(height: v > 0 ? max(3, 60 * ratio) : 2)
                             }
                             Text(String(pt.label.prefix(2)).uppercased())
                                 .font(VistaTypography.labelMicro)
@@ -85,7 +85,7 @@ struct DailyChartView: View {
                         }
                     }
                 }
-                .frame(minHeight: 54, alignment: .bottom)
+                .frame(minHeight: 84, maxHeight: 84, alignment: .bottom)
             }
         }
         .vistaCard(palette: palette)

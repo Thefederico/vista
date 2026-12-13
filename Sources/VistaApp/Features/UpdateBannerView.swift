@@ -43,12 +43,13 @@ struct UpdateBannerView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
                         Text("Downloading \(release.tagName)…")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .font(VistaTypography.labelMicro)
                             .foregroundStyle(palette.ink)
                         Spacer()
                         if let progress {
                             Text("\(Int((progress * 100).rounded()))%")
-                                .font(.system(size: 10, design: .monospaced))
+                                .font(VistaTypography.labelMicro)
+                                .monospacedDigit()
                                 .foregroundStyle(palette.mute)
                         }
                     }
@@ -64,7 +65,7 @@ struct UpdateBannerView: View {
                     ProgressView()
                         .controlSize(.small)
                     Text("Verifying & installing \(release.tagName)…")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .font(VistaTypography.labelMicro)
                         .foregroundStyle(palette.ink)
                     Spacer()
                 }
@@ -151,30 +152,31 @@ struct UpdateSettingsSection: View {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
                 Text("Checking GitHub Releases…")
-                    .font(.system(size: 10, design: .monospaced))
+                    .font(VistaTypography.labelMicro)
                     .foregroundStyle(palette.mute)
             }
         case .upToDate(let current, _):
             Text("Up to date (v\(current.description))")
-                .font(.system(size: 10, design: .monospaced))
+                .font(VistaTypography.labelMicro)
                 .foregroundStyle(palette.signal)
         case .available(let release):
             HStack(spacing: 6) {
                 Text("New release: \(release.tagName)")
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .font(VistaTypography.labelMicro)
                     .foregroundStyle(palette.accent)
                 Spacer()
                 Button("Release Notes") {
                     NSWorkspace.shared.open(release.htmlURL)
                 }
-                .font(.system(size: 10, design: .monospaced))
+                .font(VistaTypography.labelMicro)
                 .foregroundStyle(palette.mute)
                 .buttonStyle(.plain)
             }
         case .downloading(let release, let progress):
             VStack(alignment: .leading, spacing: 4) {
                 Text("Downloading \(release.zipAsset.name)… \(progress.map { "\(Int(($0 * 100).rounded()))%" } ?? "")")
-                    .font(.system(size: 10, design: .monospaced))
+                    .font(VistaTypography.labelMicro)
+                    .monospacedDigit()
                     .foregroundStyle(palette.ink)
                 ProgressView(value: progress ?? 0.5)
                     .progressViewStyle(.linear)
@@ -182,15 +184,15 @@ struct UpdateSettingsSection: View {
             }
         case .verifying(let release):
             Text("Verifying SHA-256 for \(release.tagName)…")
-                .font(.system(size: 10, design: .monospaced))
+                .font(VistaTypography.labelMicro)
                 .foregroundStyle(palette.ink)
         case .installing(let release):
             Text("Installing \(release.tagName) and relaunching…")
-                .font(.system(size: 10, design: .monospaced))
+                .font(VistaTypography.labelMicro)
                 .foregroundStyle(palette.signal)
         case .failed(let message):
             Text(message)
-                .font(.system(size: 10, design: .monospaced))
+                .font(VistaTypography.labelMicro)
                 .foregroundStyle(palette.danger)
                 .fixedSize(horizontal: false, vertical: true)
         }

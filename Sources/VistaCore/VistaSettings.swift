@@ -75,9 +75,9 @@ public enum TokenWindow: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var label: String {
         switch self {
-        case .today: return "TODAY"
-        case .sevenDays: return "7 DAYS"
-        case .allTime: return "ALL TIME"
+        case .today: return "Today"
+        case .sevenDays: return "7 Days"
+        case .allTime: return "All Time"
         }
     }
 }
@@ -92,19 +92,19 @@ public enum ProviderScope: String, CaseIterable, Codable, Sendable, Identifiable
 
     public var label: String {
         switch self {
-        case .all: return "ALL"
-        case .antigravity: return "AGY"
-        case .opencode: return "OPENCODE"
-        case .claudeCode: return "CLAUDE"
+        case .all: return "All"
+        case .antigravity: return "Antigravity"
+        case .opencode: return "OpenCode"
+        case .claudeCode: return "Claude"
         }
     }
 
     public var fullName: String {
         switch self {
-        case .all: return "ALL PROVIDERS"
-        case .antigravity: return "ANTIGRAVITY"
-        case .opencode: return "OPENCODE"
-        case .claudeCode: return "CLAUDE CODE"
+        case .all: return "All Providers"
+        case .antigravity: return "Antigravity"
+        case .opencode: return "OpenCode"
+        case .claudeCode: return "Claude Code"
         }
     }
 
