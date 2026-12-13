@@ -1,8 +1,12 @@
-# Vista
+<p align="left">
+  <img src="docs/brand/vista-lockup-horizontal.svg" alt="Vista" height="36" />
+</p>
 
 Native macOS menu bar visualizer for Antigravity, OpenCode, and Claude Code (Alpha) usage with persistent SQLite history.
 
 ![Vista Instrument Panel](docs/screenshot.png)
+
+> Brand identity, optical mark, and menu bar states follow [DESIGN.md](DESIGN.md) ([brand assets](docs/brand/)).
 
 ## Prerequisites
 

@@ -259,6 +259,55 @@ struct VistaMarkView: View {
     }
 }
 
+struct VistaLockupView: View {
+    let palette: VistaPalette
+    var markSize: CGFloat = 24
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VistaMarkView(
+                strokeColor: palette.accent,
+                barColor: palette.primaryContainer,
+                size: markSize
+            )
+            Text("Vista")
+                .font(.system(size: 17, weight: .bold, design: .rounded))
+                .tracking(-0.4)
+                .foregroundStyle(palette.ink)
+        }
+    }
+}
+
+struct ProviderMarkView: View {
+    let provider: ProviderID
+    let palette: VistaPalette
+    var size: CGFloat = 16
+
+    private var symbolName: String {
+        switch provider {
+        case .antigravity: return "sparkles"
+        case .opencode: return "terminal"
+        case .claudeCode: return "asterisk"
+        }
+    }
+
+    private var tint: Color {
+        switch provider {
+        case .antigravity: return palette.accent
+        case .opencode: return palette.primaryContainer
+        case .claudeCode: return palette.alpha
+        }
+    }
+
+    var body: some View {
+        Image(systemName: symbolName)
+            .font(.system(size: size * 0.58, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 4))
+    }
+}
+
 // MARK: - Interactive Controls (80ms hover-snap)
 
 private final class HoverUIState: ObservableObject {

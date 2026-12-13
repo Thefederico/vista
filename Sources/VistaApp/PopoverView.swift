@@ -709,6 +709,8 @@ struct PopoverView: View {
             }
 
             UpdateSettingsSection(updater: updater, autoCheckUpdates: $prefs.autoCheckUpdates, palette: palette)
+
+            aboutSection
         }
         .onAppear {
             if uiState.opencodeTokenDraft.isEmpty && !prefs.opencodeApiKey.isEmpty {
@@ -969,6 +971,24 @@ struct PopoverView: View {
             .padding(2)
             .background(palette.inset, in: RoundedRectangle(cornerRadius: VistaRadius.regular))
             .overlay(RoundedRectangle(cornerRadius: VistaRadius.regular).stroke(palette.border, lineWidth: 1))
+        }
+        .vistaCard(palette: palette)
+    }
+
+    private var aboutSection: some View {
+        let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.3.0"
+        return HStack(spacing: VistaSpacing.itemGap) {
+            VistaLockupView(palette: palette, markSize: 22)
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("v\(version)")
+                    .font(VistaTypography.monoMetric)
+                    .monospacedDigit()
+                    .foregroundStyle(palette.ink)
+                Text("macOS Menu Bar Instrument")
+                    .font(VistaTypography.labelMicro)
+                    .foregroundStyle(palette.mute)
+            }
         }
         .vistaCard(palette: palette)
     }

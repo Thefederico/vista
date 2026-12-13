@@ -33,7 +33,8 @@ struct ProviderBreakdownView: View {
 
                 ForEach(items, id: \.id) { item in
                     HStack(spacing: VistaSpacing.itemGap) {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 6) {
+                            ProviderMarkView(provider: item.id, palette: palette, size: 16)
                             Text(item.name)
                                 .font(VistaTypography.bodyCompact)
                                 .foregroundStyle(palette.ink)
@@ -48,7 +49,7 @@ struct ProviderBreakdownView: View {
                                     .foregroundStyle(palette.alpha)
                             }
                         }
-                        .frame(width: 124, alignment: .leading)
+                        .frame(width: 142, alignment: .leading)
 
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {

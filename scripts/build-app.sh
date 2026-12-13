@@ -73,4 +73,6 @@ cat > "$CONTENTS_DIR/Info.plist" << EOF
 EOF
 
 codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
+touch "$APP_DIR"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP_DIR" >/dev/null 2>&1 || true
 echo "Built $APP_DIR"
