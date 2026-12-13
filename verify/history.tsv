@@ -36,3 +36,9 @@ ts	id	event	commit	hash	note	result
 2026-12-09T16:45:36Z	history-dedup-retention	run	6e1f81c	a1fb033f84b56e78	exit 0, 1.1 s	holds
 2026-12-09T16:45:37Z	opencode-readonly	run	6e1f81c	d52acb2999027a85	exit 0, 15.4 s	holds
 2026-12-09T16:45:52Z	claude-alpha-contract	run	6e1f81c	986fb43c58df4ded	exit 0, 15.2 s	holds
+2026-12-13T19:21:16Z	history-dedup-retention	run	a64fd78	aeaeec917933c1b3	exit 0, 16.9 s	holds
+2026-12-13T19:21:33Z	opencode-readonly	run	a64fd78	6ff5f591a9a1849b	exit 0, 15.2 s	holds
+2026-12-13T19:21:49Z	claude-alpha-contract	run	a64fd78	f892b19d8179698a	exit 0, 1 s	holds
+2026-12-13T19:22:14Z	history-dedup-retention	sync	a64fd78	aeaeec917933c1b3	Updated HistoryStore with transaction-wrapped quota recording, equal-fetchedAt dedup, daily rollup for 7d models & rotated allTime; verified with VistaTests 13/13	holds
+2026-12-13T19:22:14Z	opencode-readonly	sync	a64fd78	6ff5f591a9a1849b	Updated OpenCodeProvider to query standard session titles independently and include cache.write while preserving ?mode=ro&immutable=1; verified with VistaTests 13/13	holds
+2026-12-13T19:22:14Z	claude-alpha-contract	sync	a64fd78	f892b19d8179698a	Updated ClaudeCodeProvider to sort newest-first and aggregate subagent sessionIds without changing Alpha contract; verified with VistaTests 13/13	holds
