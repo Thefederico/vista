@@ -52,6 +52,16 @@ struct QuotaHistoryView: View {
                 .padding(.horizontal, 4)
                 .padding(.vertical, 4)
                 .background(palette.inset, in: RoundedRectangle(cornerRadius: 4))
+
+                if let first = series.first, let last = series.last {
+                    HStack {
+                        Text(Self.timeFormatter.string(from: first.fetchedAt))
+                        Spacer()
+                        Text(Self.timeFormatter.string(from: last.fetchedAt))
+                    }
+                    .font(.system(size: 8, design: .monospaced))
+                    .foregroundStyle(palette.mute.opacity(0.8))
+                }
             }
             .padding(10)
             .background(palette.panel, in: RoundedRectangle(cornerRadius: 6))

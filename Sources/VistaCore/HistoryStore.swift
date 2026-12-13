@@ -177,38 +177,65 @@ public final class HistoryStore: @unchecked Sendable {
         defer { lock.unlock() }
         guard let db else { throw HistoryStoreError.openFailed("Database closed") }
 
+        let incomingBuckets = snapshot.groups.flatMap { $0.buckets }
+        if !incomingBuckets.isEmpty, let latest = try loadLatestQuotaSnapshotLocked(db: db, providerId: providerId) {
+            let latestBuckets = latest.groups.flatMap { $0.buckets }
+            if latestBuckets.count == incomingBuckets.count {
+                let latestById = Dictionary(uniqueKeysWithValues: latestBuckets.map { ($0.id, $0) })
+                let unchanged = incomingBuckets.allSatisfy { inc in
+                    guard let prev = latestById[inc.id] else { return false }
+                    let fracMatch = abs(prev.clampedFraction - inc.clampedFraction) < 1e-9
+                    let resetMatch: Bool
+                    switch (prev.resetTime, inc.resetTime) {
+                    case (nil, nil): resetMatch = true
+                    case let (a?, b?): resetMatch = abs(a.timeIntervalSince1970 - b.timeIntervalSince1970) < 1.0
+                    default: resetMatch = false
+                    }
+                    return fracMatch && resetMatch
+                }
+                if unchanged { return }
+            }
+        }
+
         let sql = """
         INSERT INTO quota_snapshots
             (provider_id, fetched_at, group_name, bucket_id, bucket_name, window_name, remaining_fraction, reset_time)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?);
         """
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
-            throw HistoryStoreError.prepareFailed(String(cString: sqlite3_errmsg(db)))
-        }
-        defer { sqlite3_finalize(stmt) }
+        try execSQL(db, "BEGIN IMMEDIATE TRANSACTION;")
+        do {
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+                throw HistoryStoreError.prepareFailed(String(cString: sqlite3_errmsg(db)))
+            }
+            defer { sqlite3_finalize(stmt) }
 
-        let fetchedAtSec = snapshot.fetchedAt.timeIntervalSince1970
-        for group in snapshot.groups {
-            for bucket in group.buckets {
-                sqlite3_reset(stmt)
-                sqlite3_clear_bindings(stmt)
-                sqlite3_bind_text(stmt, 1, providerId, -1, sqliteTransient)
-                sqlite3_bind_double(stmt, 2, fetchedAtSec)
-                sqlite3_bind_text(stmt, 3, group.name, -1, sqliteTransient)
-                sqlite3_bind_text(stmt, 4, bucket.id, -1, sqliteTransient)
-                sqlite3_bind_text(stmt, 5, bucket.name, -1, sqliteTransient)
-                sqlite3_bind_text(stmt, 6, bucket.window, -1, sqliteTransient)
-                sqlite3_bind_double(stmt, 7, bucket.clampedFraction)
-                if let resetTime = bucket.resetTime {
-                    sqlite3_bind_double(stmt, 8, resetTime.timeIntervalSince1970)
-                } else {
-                    sqlite3_bind_null(stmt, 8)
-                }
-                if sqlite3_step(stmt) != SQLITE_DONE {
-                    throw HistoryStoreError.stepFailed(String(cString: sqlite3_errmsg(db)))
+            let fetchedAtSec = snapshot.fetchedAt.timeIntervalSince1970
+            for group in snapshot.groups {
+                for bucket in group.buckets {
+                    sqlite3_reset(stmt)
+                    sqlite3_clear_bindings(stmt)
+                    sqlite3_bind_text(stmt, 1, providerId, -1, sqliteTransient)
+                    sqlite3_bind_double(stmt, 2, fetchedAtSec)
+                    sqlite3_bind_text(stmt, 3, group.name, -1, sqliteTransient)
+                    sqlite3_bind_text(stmt, 4, bucket.id, -1, sqliteTransient)
+                    sqlite3_bind_text(stmt, 5, bucket.name, -1, sqliteTransient)
+                    sqlite3_bind_text(stmt, 6, bucket.window, -1, sqliteTransient)
+                    sqlite3_bind_double(stmt, 7, bucket.clampedFraction)
+                    if let resetTime = bucket.resetTime {
+                        sqlite3_bind_double(stmt, 8, resetTime.timeIntervalSince1970)
+                    } else {
+                        sqlite3_bind_null(stmt, 8)
+                    }
+                    if sqlite3_step(stmt) != SQLITE_DONE {
+                        throw HistoryStoreError.stepFailed(String(cString: sqlite3_errmsg(db)))
+                    }
                 }
             }
+            try execSQL(db, "COMMIT;")
+        } catch {
+            try? execSQL(db, "ROLLBACK;")
+            throw error
         }
     }
 
@@ -216,7 +243,10 @@ public final class HistoryStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard let db else { throw HistoryStoreError.openFailed("Database closed") }
+        return try loadLatestQuotaSnapshotLocked(db: db, providerId: providerId)
+    }
 
+    private func loadLatestQuotaSnapshotLocked(db: OpaquePointer, providerId: String) throws -> QuotaSnapshot? {
         let latestTimeSQL = "SELECT MAX(fetched_at) FROM quota_snapshots WHERE provider_id = ?;"
         var timeStmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, latestTimeSQL, -1, &timeStmt, nil) == SQLITE_OK, let timeStmt else {
@@ -245,6 +275,7 @@ public final class HistoryStore: @unchecked Sendable {
 
         var groupOrder: [String] = []
         var groupedBuckets: [String: [QuotaBucket]] = [:]
+        var bucketIndexByGroup: [String: [String: Int]] = [:]
 
         while sqlite3_step(stmt) == SQLITE_ROW {
             let groupName = String(cString: sqlite3_column_text(stmt, 0))
@@ -256,17 +287,24 @@ public final class HistoryStore: @unchecked Sendable {
                 ? nil
                 : Date(timeIntervalSince1970: sqlite3_column_double(stmt, 5))
 
-            if groupedBuckets[groupName] == nil {
-                groupOrder.append(groupName)
-                groupedBuckets[groupName] = []
-            }
-            groupedBuckets[groupName]?.append(QuotaBucket(
+            let bucket = QuotaBucket(
                 id: bucketId,
                 name: bucketName,
                 window: windowName,
                 remainingFraction: fraction,
                 resetTime: resetTime
-            ))
+            )
+            if groupedBuckets[groupName] == nil {
+                groupOrder.append(groupName)
+                groupedBuckets[groupName] = []
+                bucketIndexByGroup[groupName] = [:]
+            }
+            if let existingIdx = bucketIndexByGroup[groupName]?[bucketId] {
+                groupedBuckets[groupName]?[existingIdx] = bucket
+            } else {
+                bucketIndexByGroup[groupName]?[bucketId] = groupedBuckets[groupName]?.count ?? 0
+                groupedBuckets[groupName]?.append(bucket)
+            }
         }
 
         let groups = groupOrder.map { name in
@@ -453,6 +491,7 @@ public final class HistoryStore: @unchecked Sendable {
 
             let windowPairs: [(String, String, [ModelTokenUsage])] = [
                 ("today", todayKey, summary.byModelToday),
+                ("day", todayKey, summary.byModelToday),
                 ("7d", todayKey, summary.byModel7Days),
                 ("all", "all", summary.byModelAllTime)
             ]
@@ -556,11 +595,13 @@ public final class HistoryStore: @unchecked Sendable {
         let todayKey = dayKeyFmt.string(from: startToday)
         let todayCounts = dayCountsByKey[todayKey] ?? TokenCounts()
 
+        var sevenDayKeys: [String] = []
         var sevenDaysCounts = TokenCounts()
         var daily7Days: [DailyTokenPoint] = []
         for offset in (0..<7).reversed() {
             let day = cal.date(byAdding: .day, value: -offset, to: startToday) ?? startToday
             let key = dayKeyFmt.string(from: day)
+            sevenDayKeys.append(key)
             let counts = dayCountsByKey[key] ?? TokenCounts()
             sevenDaysCounts.add(counts)
             daily7Days.append(DailyTokenPoint(
@@ -570,7 +611,14 @@ public final class HistoryStore: @unchecked Sendable {
             ))
         }
 
-        // All-time totals from provider_totals, guaranteed >= sevenDaysCounts >= todayCounts
+        // Accumulate all persisted daily rows so allTime continues growing after >7d transcript rotation
+        var persistedDailySum = TokenCounts()
+        for counts in dayCountsByKey.values {
+            persistedDailySum.add(counts)
+        }
+        let persistedSessionSum = try querySessionSum(db: db, providerId: providerId)
+
+        // All-time totals from provider_totals, guaranteed >= persistedDailySum, persistedSessionSum, sevenDaysCounts, todayCounts
         let totalsSQL = providerId == nil
             ? """
               SELECT COALESCE(SUM(all_input), 0), COALESCE(SUM(all_cache_read), 0), COALESCE(SUM(all_output), 0), COALESCE(SUM(all_thinking), 0), COALESCE(SUM(all_turns), 0)
@@ -598,27 +646,21 @@ public final class HistoryStore: @unchecked Sendable {
                 turns: Int(sqlite3_column_int64(totalsStmt, 4))
             )
         }
-        // Enforce invariant: today <= last7Days <= allTime
-        sevenDaysCounts = TokenCounts(
-            input: max(sevenDaysCounts.input, todayCounts.input),
-            cacheRead: max(sevenDaysCounts.cacheRead, todayCounts.cacheRead),
-            output: max(sevenDaysCounts.output, todayCounts.output),
-            thinking: max(sevenDaysCounts.thinking, todayCounts.thinking),
-            turns: max(sevenDaysCounts.turns, todayCounts.turns)
-        )
-        allTimeCounts = TokenCounts(
-            input: max(allTimeCounts.input, sevenDaysCounts.input),
-            cacheRead: max(allTimeCounts.cacheRead, sevenDaysCounts.cacheRead),
-            output: max(allTimeCounts.output, sevenDaysCounts.output),
-            thinking: max(allTimeCounts.thinking, sevenDaysCounts.thinking),
-            turns: max(allTimeCounts.turns, sevenDaysCounts.turns)
-        )
+        // Enforce invariant: today <= last7Days <= allTime and include rotated historical days/sessions
+        sevenDaysCounts = Self.elementwiseMax(sevenDaysCounts, todayCounts)
+        allTimeCounts = Self.elementwiseMax(allTimeCounts, persistedDailySum)
+        allTimeCounts = Self.elementwiseMax(allTimeCounts, persistedSessionSum)
+        allTimeCounts = Self.elementwiseMax(allTimeCounts, sevenDaysCounts)
 
         let recentSessions = try queryRecentSessions(db: db, providerId: providerId, limit: 15)
         let totalSessionCount = try querySessionCount(db: db, providerId: providerId)
         let byModelToday = try queryModels(db: db, providerId: providerId, windowKey: "today", periodKey: todayKey)
-        let byModel7Days = try queryModels(db: db, providerId: providerId, windowKey: "7d", periodKey: todayKey)
-        let byModelAllTime = try queryModels(db: db, providerId: providerId, windowKey: "all", periodKey: "all")
+        let byModel7dSnapshot = try queryModels(db: db, providerId: providerId, windowKey: "7d", periodKey: todayKey)
+        let byModel7dRollup = try queryModelsForPeriods(db: db, providerId: providerId, windowKey: "day", periodKeys: sevenDayKeys)
+        let byModel7Days = Self.mergeModelUsage(byModel7dSnapshot, byModel7dRollup)
+        let byModelAllSnapshot = try queryModels(db: db, providerId: providerId, windowKey: "all", periodKey: "all")
+        let byModelAllRollup = try queryModelsForPeriods(db: db, providerId: providerId, windowKey: "day", periodKeys: nil)
+        let byModelAllTime = Self.mergeModelUsage(byModelAllSnapshot, byModelAllRollup)
 
         return TokenSummary(
             today: todayCounts,
@@ -687,6 +729,101 @@ public final class HistoryStore: @unchecked Sendable {
             ))
         }
         return result
+    }
+
+    private func querySessionSum(db: OpaquePointer, providerId: String?) throws -> TokenCounts {
+        let sql = providerId == nil
+            ? "SELECT COALESCE(SUM(input_tokens), 0), COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(output_tokens), 0), COALESCE(SUM(thinking_tokens), 0), COALESCE(SUM(turns), 0) FROM session_usage;"
+            : "SELECT COALESCE(SUM(input_tokens), 0), COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(output_tokens), 0), COALESCE(SUM(thinking_tokens), 0), COALESCE(SUM(turns), 0) FROM session_usage WHERE provider_id = ?;"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+            throw HistoryStoreError.prepareFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        defer { sqlite3_finalize(stmt) }
+        if let providerId {
+            sqlite3_bind_text(stmt, 1, providerId, -1, sqliteTransient)
+        }
+        guard sqlite3_step(stmt) == SQLITE_ROW else { return TokenCounts() }
+        return TokenCounts(
+            input: sqlite3_column_int64(stmt, 0),
+            cacheRead: sqlite3_column_int64(stmt, 1),
+            output: sqlite3_column_int64(stmt, 2),
+            thinking: sqlite3_column_int64(stmt, 3),
+            turns: Int(sqlite3_column_int64(stmt, 4))
+        )
+    }
+
+    private func queryModelsForPeriods(db: OpaquePointer, providerId: String?, windowKey: String, periodKeys: [String]?) throws -> [ModelTokenUsage] {
+        var clauses = ["window_key = ?"]
+        if providerId != nil {
+            clauses.append("provider_id = ?")
+        }
+        if let periodKeys {
+            guard !periodKeys.isEmpty else { return [] }
+            let placeholders = Array(repeating: "?", count: periodKeys.count).joined(separator: ", ")
+            clauses.append("period_key IN (\(placeholders))")
+        }
+        let sql = """
+        SELECT model, SUM(input_tokens), SUM(cache_read_tokens), SUM(output_tokens), SUM(thinking_tokens), SUM(turns)
+        FROM model_window_usage
+        WHERE \(clauses.joined(separator: " AND "))
+        GROUP BY model
+        ORDER BY SUM(input_tokens + cache_read_tokens + output_tokens + thinking_tokens) DESC;
+        """
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+            throw HistoryStoreError.prepareFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        defer { sqlite3_finalize(stmt) }
+        var bindIdx: Int32 = 1
+        sqlite3_bind_text(stmt, bindIdx, windowKey, -1, sqliteTransient)
+        bindIdx += 1
+        if let providerId {
+            sqlite3_bind_text(stmt, bindIdx, providerId, -1, sqliteTransient)
+            bindIdx += 1
+        }
+        if let periodKeys {
+            for key in periodKeys {
+                sqlite3_bind_text(stmt, bindIdx, key, -1, sqliteTransient)
+                bindIdx += 1
+            }
+        }
+        var result: [ModelTokenUsage] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            let model = String(cString: sqlite3_column_text(stmt, 0))
+            let counts = TokenCounts(
+                input: sqlite3_column_int64(stmt, 1),
+                cacheRead: sqlite3_column_int64(stmt, 2),
+                output: sqlite3_column_int64(stmt, 3),
+                thinking: sqlite3_column_int64(stmt, 4),
+                turns: Int(sqlite3_column_int64(stmt, 5))
+            )
+            result.append(ModelTokenUsage(model: model, counts: counts))
+        }
+        return result
+    }
+
+    private static func elementwiseMax(_ a: TokenCounts, _ b: TokenCounts) -> TokenCounts {
+        TokenCounts(
+            input: max(a.input, b.input),
+            cacheRead: max(a.cacheRead, b.cacheRead),
+            output: max(a.output, b.output),
+            thinking: max(a.thinking, b.thinking),
+            turns: max(a.turns, b.turns)
+        )
+    }
+
+    private static func mergeModelUsage(_ lhs: [ModelTokenUsage], _ rhs: [ModelTokenUsage]) -> [ModelTokenUsage] {
+        var byModel: [String: TokenCounts] = [:]
+        for item in lhs {
+            byModel[item.model] = elementwiseMax(byModel[item.model] ?? TokenCounts(), item.counts)
+        }
+        for item in rhs {
+            byModel[item.model] = elementwiseMax(byModel[item.model] ?? TokenCounts(), item.counts)
+        }
+        return byModel
+            .map { ModelTokenUsage(model: $0.key, counts: $0.value) }
+            .sorted { $0.counts.total > $1.counts.total }
     }
 
     private func querySessionCount(db: OpaquePointer, providerId: String?) throws -> Int {

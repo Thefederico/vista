@@ -66,21 +66,32 @@ public protocol UsageProvider: Sendable {
 public actor ProviderRegistry {
     private let providers: [any UsageProvider]
     private let historyStore: HistoryStore?
+    public let historyError: String?
 
-    public init(providers: [any UsageProvider], historyStore: HistoryStore? = nil) {
+    public init(providers: [any UsageProvider], historyStore: HistoryStore? = nil, historyError: String? = nil) {
         self.providers = providers
         self.historyStore = historyStore
+        self.historyError = historyError
     }
 
     public static func makeDefault(historyStore: HistoryStore? = nil) -> ProviderRegistry {
-        let store = historyStore ?? (try? HistoryStore())
+        var resolvedStore = historyStore
+        var initError: String? = nil
+        if resolvedStore == nil {
+            do {
+                resolvedStore = try HistoryStore()
+            } catch {
+                initError = error.localizedDescription
+            }
+        }
         return ProviderRegistry(
             providers: [
                 AntigravityProvider(),
                 OpenCodeProvider(),
                 ClaudeCodeProvider()
             ],
-            historyStore: store
+            historyStore: resolvedStore,
+            historyError: initError
         )
     }
 
@@ -150,6 +161,66 @@ public actor ProviderRegistry {
 
     public func loadCombinedTokens(now: Date = Date()) -> TokenSummary {
         (try? historyStore?.loadTokenSummary(providerId: nil, now: now)) ?? .empty
+    }
+
+    public func exportHistoryJSON() throws -> Data {
+        guard let historyStore else {
+            throw HistoryStoreError.openFailed(historyError ?? "SQLite history store unavailable")
+        }
+        return try HistoryExporter.exportJSON(store: historyStore)
+    }
+
+    public static func combineInMemory(_ summaries: [TokenSummary], now: Date = Date()) -> TokenSummary {
+        guard !summaries.isEmpty else { return .empty }
+        var today = TokenCounts()
+        var last7 = TokenCounts()
+        var allTime = TokenCounts()
+        var modelToday: [String: TokenCounts] = [:]
+        var model7d: [String: TokenCounts] = [:]
+        var modelAll: [String: TokenCounts] = [:]
+        var dailyByOffset: [Int: TokenCounts] = [:]
+        var allSessions: [SessionTokenUsage] = []
+        var totalFiles = 0
+        var totalMalformed = 0
+        var totalMs = 0.0
+
+        for s in summaries {
+            today.add(s.today)
+            last7.add(s.last7Days)
+            allTime.add(s.allTime)
+            for m in s.byModelToday { modelToday[m.model, default: TokenCounts()].add(m.counts) }
+            for m in s.byModel7Days { model7d[m.model, default: TokenCounts()].add(m.counts) }
+            for m in s.byModelAllTime { modelAll[m.model, default: TokenCounts()].add(m.counts) }
+            for (idx, pt) in s.daily7Days.enumerated() { dailyByOffset[idx, default: TokenCounts()].add(pt.counts) }
+            allSessions.append(contentsOf: s.recentSessions)
+            totalFiles += s.scannedFiles
+            totalMalformed += s.skippedMalformedLines
+            totalMs += s.scanDurationMs
+        }
+
+        let templateDaily = summaries.first(where: { !$0.daily7Days.isEmpty })?.daily7Days ?? []
+        let combinedDaily = templateDaily.enumerated().map { idx, pt in
+            DailyTokenPoint(dayStart: pt.dayStart, label: pt.label, counts: dailyByOffset[idx] ?? TokenCounts())
+        }
+        let sortModels: ([String: TokenCounts]) -> [ModelTokenUsage] = { dict in
+            dict.map { ModelTokenUsage(model: $0.key, counts: $0.value) }.sorted { $0.counts.total > $1.counts.total }
+        }
+        let sortedSessions = allSessions.sorted { $0.lastModified > $1.lastModified }.prefix(15).map { $0 }
+
+        return TokenSummary(
+            today: today,
+            last7Days: last7,
+            allTime: allTime,
+            byModelToday: sortModels(modelToday),
+            byModel7Days: sortModels(model7d),
+            byModelAllTime: sortModels(modelAll),
+            daily7Days: combinedDaily,
+            recentSessions: sortedSessions,
+            scannedFiles: totalFiles,
+            skippedMalformedLines: totalMalformed,
+            scanDurationMs: totalMs,
+            scannedAt: now
+        )
     }
 
     public func loadQuotaHistory(providerId: ProviderID, bucketId: String? = nil, limit: Int = 40) -> [QuotaHistoryPoint] {

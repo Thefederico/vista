@@ -145,7 +145,7 @@ public final class OpenCodeProvider: UsageProvider, @unchecked Sendable {
                     }
                     guard let tok = parsed.tokens else { continue }
                     let counts = TokenCounts(
-                        input: tok.input ?? 0,
+                        input: (tok.input ?? 0) + (tok.cache?.write ?? 0),
                         cacheRead: tok.cache?.read ?? 0,
                         output: tok.output ?? 0,
                         thinking: tok.reasoning ?? 0,
@@ -180,8 +180,27 @@ public final class OpenCodeProvider: UsageProvider, @unchecked Sendable {
             }
         }
 
-        // 2. Scan session and session_v2 tables for titles, models, and session-level token totals
+        // 2. Scan session and session_v2 tables for titles (works on standard schemas without tokens_* columns)
         for sessTable in ["session", "session_v2"] {
+            let titleSQL = """
+            SELECT id, title
+            FROM \(sessTable)
+            ORDER BY time_updated DESC
+            LIMIT 500;
+            """
+            var titleStmt: OpaquePointer?
+            if sqlite3_prepare_v2(db, titleSQL, -1, &titleStmt, nil) == SQLITE_OK, let titleStmt {
+                defer { sqlite3_finalize(titleStmt) }
+                while sqlite3_step(titleStmt) == SQLITE_ROW {
+                    guard let idPtr = sqlite3_column_text(titleStmt, 0) else { continue }
+                    let sid = String(cString: idPtr)
+                    let title = sqlite3_column_text(titleStmt, 1).map { String(cString: $0) } ?? sid
+                    if !title.isEmpty {
+                        sessionTitles[sid] = title
+                    }
+                }
+            }
+
             let sessSQL = """
             SELECT id, title, model, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, time_updated
             FROM \(sessTable)
@@ -195,7 +214,9 @@ public final class OpenCodeProvider: UsageProvider, @unchecked Sendable {
                     guard let idPtr = sqlite3_column_text(sessStmt, 0) else { continue }
                     let sid = String(cString: idPtr)
                     let title = sqlite3_column_text(sessStmt, 1).map { String(cString: $0) } ?? sid
-                    sessionTitles[sid] = title.isEmpty ? sid : title
+                    if !title.isEmpty {
+                        sessionTitles[sid] = title
+                    }
 
                     let rawModel = sqlite3_column_text(sessStmt, 2).map { String(cString: $0) }
                     let model = Self.parseModelName(rawModel, decoder: decoder) ?? "opencode"

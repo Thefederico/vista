@@ -7,6 +7,7 @@ final class PopoverUIState: ObservableObject {
     @Published var showingSettings: Bool
     @Published var copiedSummary = false
     @Published var copiedHistory = false
+    @Published var exportError: String? = nil
     @Published var gaugeSweepProgress: Double = 1.0
 
     init(initialSettingsOpen: Bool = false) {
@@ -89,7 +90,7 @@ struct PopoverView: View {
                     .foregroundStyle(palette.accent)
             }
 
-            if !uiState.showingSettings && LowQuotaBadge.shouldShowWarning(snapshot: store.quota, enabled: prefs.showLowQuotaBadge) {
+            if !uiState.showingSettings && activeSupportsQuota && LowQuotaBadge.shouldShowWarning(snapshot: activeQuota, enabled: prefs.showLowQuotaBadge) {
                 Text("LOW QUOTA")
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                     .padding(.horizontal, 5)
@@ -166,11 +167,12 @@ struct PopoverView: View {
         HStack(spacing: 4) {
             ForEach(ProviderScope.allCases) { scope in
                 let isSelected = prefs.selectedProvider == scope
+                let isAlpha = scope.providerId.flatMap { store.snapshotsByProvider[$0]?.capabilities.isAlpha } ?? scope.isAlpha
                 Button(action: { prefs.selectedProvider = scope }) {
                     HStack(spacing: 3) {
                         Text(scope.label)
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        if scope.isAlpha {
+                        if isAlpha {
                             Text("α")
                                 .font(.system(size: 8, weight: .bold, design: .monospaced))
                                 .foregroundStyle(isSelected ? palette.accentInk : palette.accent)
@@ -194,14 +196,33 @@ struct PopoverView: View {
 
     private var activeHistoryBucketId: String {
         switch prefs.quotaTarget {
-        case .gemini5h, .lowest: return "gemini-5h"
-        case .claude5h: return "3p-5h"
+        case .gemini5h:
+            return "gemini-5h"
+        case .claude5h:
+            return "3p-5h"
+        case .lowest:
+            return StatusBarFormatter.selectPrimaryBucket(from: activeQuota, target: .lowest)?.id ?? "gemini-5h"
         }
     }
 
     @ViewBuilder
     private var dashboardView: some View {
         providerSwitcherBar
+
+        if let dbErr = store.historyError {
+            HStack(spacing: 6) {
+                Image(systemName: "externaldrive.badge.exclamationmark")
+                    .font(.system(size: 10))
+                    .foregroundStyle(palette.danger)
+                Text("SQLite history unavailable: \(dbErr)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(palette.mute)
+                    .lineLimit(2)
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+        }
 
         if activeSupportsQuota {
             if let err = activeQuotaError {
@@ -470,6 +491,11 @@ struct PopoverView: View {
                         }
                         .help("\(item.model): \(VistaFormat.exactTokens(itemVal)) tokens (\(item.counts.turns) turns)")
                     }
+                    if sortedModels.count > 3 {
+                        Text("+\(sortedModels.count - 3) more models")
+                            .font(.system(size: 9, design: .monospaced))
+                            .foregroundStyle(palette.mute.opacity(0.8))
+                    }
                 }
             }
         }
@@ -527,21 +553,32 @@ struct PopoverView: View {
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(uiState.copiedHistory ? palette.signal.opacity(0.5) : palette.border, lineWidth: 1))
             }
             .buttonStyle(.plain)
+
+            if let err = uiState.exportError {
+                Text(err)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(palette.danger)
+            }
         }
     }
 
     private func copyHistoryExportJSON() {
-        Task.detached(priority: .userInitiated) {
-            guard let historyStore = try? HistoryStore(),
-                  let data = try? HistoryExporter.exportJSON(store: historyStore),
-                  let json = String(data: data, encoding: .utf8) else { return }
-            await MainActor.run {
+        uiState.exportError = nil
+        Task {
+            do {
+                let data = try await store.exportHistoryJSON()
+                guard let json = String(data: data, encoding: .utf8) else {
+                    uiState.exportError = "Failed to encode history JSON."
+                    return
+                }
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(json, forType: .string)
                 uiState.copiedHistory = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                     uiState.copiedHistory = false
                 }
+            } catch {
+                uiState.exportError = "Export failed: \(error.localizedDescription)"
             }
         }
     }

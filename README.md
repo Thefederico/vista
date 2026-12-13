@@ -39,6 +39,6 @@ swift run VistaTests
 
 - Antigravity quota data comes exclusively from `agy usage --json`.
 - Antigravity token counts come from local Antigravity CLI transcripts (`~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl`).
-- OpenCode token counts are read strictly read-only from `~/.local/share/opencode/opencode.db`; OpenCode has no quota plan configured.
+- OpenCode token counts are read strictly read-only from `~/.local/share/opencode/opencode.db` (`?mode=ro&immutable=1` to avoid creating or touching `-shm`/`-wal`, so uncheckpointed WAL writes appear after OpenCode checkpoints or exits); OpenCode has no quota plan configured.
 - **Claude Code is in Alpha mode**: there is no quota plan API for Claude Code, so it only reads local `~/.claude/projects/*/*.jsonl` transcripts when present and displays an explicit `ALPHA` badge.
 - All external tool databases and files are opened read-only; Vista only writes to its own `~/Library/Application Support/Vista/vista-history.db`.

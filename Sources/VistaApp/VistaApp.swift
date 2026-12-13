@@ -48,7 +48,7 @@ struct VistaMain {
 
         prefs.theme = isGlass ? .glass : .instrument
         prefs.showDailyChart = !isNoExtras
-        prefs.showRecentSessions = !isNoExtras && !isSettings
+        prefs.showRecentSessions = !isNoExtras
         if isOpenCode {
             prefs.selectedProvider = .opencode
         } else if isClaudeAlpha {
@@ -158,7 +158,7 @@ struct VistaMain {
                 byModelAllTime: [],
                 daily7Days: ocDaily,
                 recentSessions: [
-                    SessionTokenUsage(conversationId: "oc-1", title: "SQLite WAL reader audit", lastModified: now.addingTimeInterval(-600), counts: TokenCounts(input: 820_000, output: 110_000, turns: 11), primaryModel: "qwen3.5_9b")
+                    SessionTokenUsage(conversationId: "oc-1", title: "Provider registry refactor", lastModified: now.addingTimeInterval(-600), counts: TokenCounts(input: 820_000, output: 110_000, turns: 11), primaryModel: "qwen3.5_9b")
                 ],
                 scannedFiles: 4,
                 skippedMalformedLines: 0,
@@ -422,6 +422,7 @@ final class VistaStore: ObservableObject {
     @Published var snapshotsByProvider: [ProviderID: ProviderSnapshot] = [:]
     @Published var quotaHistory: [QuotaHistoryPoint] = []
     @Published var quotaError: String?
+    @Published var historyError: String?
     @Published var isRefreshing = false
 
     private let registry = ProviderRegistry.makeDefault()
@@ -436,9 +437,16 @@ final class VistaStore: ObservableObject {
 
     func tokens(for scope: ProviderScope) -> TokenSummary {
         guard let pid = scope.providerId else {
-            return combinedTokens.allTime.total > 0 ? combinedTokens : tokens
+            if combinedTokens.allTime.total > 0 {
+                return combinedTokens
+            }
+            return ProviderRegistry.combineInMemory(Array(snapshotsByProvider.values.map(\.tokens)))
         }
         return snapshotsByProvider[pid]?.tokens ?? .empty
+    }
+
+    func exportHistoryJSON() async throws -> Data {
+        try await registry.exportHistoryJSON()
     }
 
     func refreshTokensOnly() {
@@ -453,6 +461,7 @@ final class VistaStore: ObservableObject {
             let snapshots = await registry.refreshAll()
             let combinedRaw = await registry.loadCombinedTokens()
             let history = await registry.loadQuotaHistory(providerId: .antigravity, bucketId: nil, limit: 80)
+            let dbErr = await registry.historyError
             var byProvider: [ProviderID: ProviderSnapshot] = [:]
             var totalSessions = 0
             var totalMs = 0.0
@@ -461,19 +470,22 @@ final class VistaStore: ObservableObject {
                 totalSessions += snap.tokens.scannedFiles
                 totalMs += snap.tokens.scanDurationMs
             }
+            let effectiveCombined = combinedRaw.allTime.total > 0
+                ? combinedRaw
+                : ProviderRegistry.combineInMemory(snapshots.map(\.tokens))
             let combined = TokenSummary(
-                today: combinedRaw.today,
-                last7Days: combinedRaw.last7Days,
-                allTime: combinedRaw.allTime,
-                byModelToday: combinedRaw.byModelToday,
-                byModel7Days: combinedRaw.byModel7Days,
-                byModelAllTime: combinedRaw.byModelAllTime,
-                daily7Days: combinedRaw.daily7Days,
-                recentSessions: combinedRaw.recentSessions,
-                scannedFiles: max(combinedRaw.scannedFiles, totalSessions),
-                skippedMalformedLines: combinedRaw.skippedMalformedLines,
+                today: effectiveCombined.today,
+                last7Days: effectiveCombined.last7Days,
+                allTime: effectiveCombined.allTime,
+                byModelToday: effectiveCombined.byModelToday,
+                byModel7Days: effectiveCombined.byModel7Days,
+                byModelAllTime: effectiveCombined.byModelAllTime,
+                daily7Days: effectiveCombined.daily7Days,
+                recentSessions: effectiveCombined.recentSessions,
+                scannedFiles: max(effectiveCombined.scannedFiles, totalSessions),
+                skippedMalformedLines: effectiveCombined.skippedMalformedLines,
                 scanDurationMs: totalMs,
-                scannedAt: combinedRaw.scannedAt
+                scannedAt: effectiveCombined.scannedAt
             )
             let agy = byProvider[.antigravity]
 
@@ -483,6 +495,7 @@ final class VistaStore: ObservableObject {
                 self.quotaHistory = history
                 self.quota = agy?.quota
                 self.quotaError = agy?.quotaError
+                self.historyError = dbErr
                 self.tokens = agy?.tokens ?? combined
                 self.isRefreshing = false
                 self.onUpdate?()

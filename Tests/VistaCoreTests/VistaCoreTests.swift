@@ -27,9 +27,10 @@ struct VistaTestRunner {
         testClaudeCodeProviderAlphaPlantedAndMalformed()
         testProviderScopeMetadata()
         testHistoryStoreCombinedAndExporter()
+        testReviewRound1Regressions()
 
         if failures == 0 {
-            print("ALL 12 TEST SUITES PASSED (0 failures)")
+            print("ALL 13 TEST SUITES PASSED (0 failures)")
             exit(0)
         } else {
             print("\(failures) ASSERTION(S) FAILED")
@@ -496,5 +497,110 @@ struct VistaTestRunner {
             expect(false, "unexpected error: \(error)")
         }
         print("PASS: testHistoryStoreCombinedAndExporter")
+    }
+
+    static func testReviewRound1Regressions() {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("vista-r1-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: dir) }
+
+        do {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let dbURL = dir.appendingPathComponent("history.db")
+            let store = try HistoryStore(databaseURL: dbURL)
+            let cal = Calendar.current
+            let day1 = cal.startOfDay(for: Date(timeIntervalSince1970: 1_765_000_000))
+            let day2 = cal.date(byAdding: .day, value: 1, to: day1)!
+            let day11 = cal.date(byAdding: .day, value: 10, to: day1)!
+
+            // F1 + F2: Rotation allTime accumulation & 7d model retention across day rollover
+            let cDay1 = TokenCounts(input: 1_000_000, cacheRead: 200_000, output: 100_000, turns: 5)
+            let sDay1 = TokenSummary(
+                today: cDay1, last7Days: cDay1, allTime: cDay1,
+                byModelToday: [ModelTokenUsage(model: "m-day1", counts: cDay1)],
+                byModel7Days: [ModelTokenUsage(model: "m-day1", counts: cDay1)],
+                byModelAllTime: [ModelTokenUsage(model: "m-day1", counts: cDay1)],
+                daily7Days: [DailyTokenPoint(dayStart: day1, label: "D1", counts: cDay1)],
+                recentSessions: [SessionTokenUsage(conversationId: "s-d1", title: "Day1", lastModified: day1, counts: cDay1, primaryModel: "m-day1")],
+                scannedFiles: 1, skippedMalformedLines: 0, scanDurationMs: 1, scannedAt: day1
+            )
+            try store.syncTokenSummary(sDay1, providerId: ProviderID.antigravity.rawValue, now: day1)
+
+            // Day 2 rollover with empty scan: byModel7Days must retain m-day1
+            let loadedDay2 = try store.loadTokenSummary(providerId: ProviderID.antigravity.rawValue, now: day2)
+            expect(loadedDay2.byModel7Days.first?.model == "m-day1", "F2: byModel7Days retained on day rollover")
+            expect(loadedDay2.byModel7Days.first?.counts.total == 1_300_000, "F2: byModel7Days total retained")
+
+            // Day 11 after Day 1 rotated out: allTime must equal Day1(1.3M) + Day11(0.5M) = 1.8M
+            let cDay11 = TokenCounts(input: 400_000, cacheRead: 50_000, output: 50_000, turns: 2)
+            let sDay11 = TokenSummary(
+                today: cDay11, last7Days: cDay11, allTime: cDay11,
+                byModelToday: [ModelTokenUsage(model: "m-day11", counts: cDay11)],
+                byModel7Days: [ModelTokenUsage(model: "m-day11", counts: cDay11)],
+                byModelAllTime: [ModelTokenUsage(model: "m-day11", counts: cDay11)],
+                daily7Days: [DailyTokenPoint(dayStart: day11, label: "D11", counts: cDay11)],
+                recentSessions: [SessionTokenUsage(conversationId: "s-d11", title: "Day11", lastModified: day11, counts: cDay11, primaryModel: "m-day11")],
+                scannedFiles: 1, skippedMalformedLines: 0, scanDurationMs: 1, scannedAt: day11
+            )
+            try store.syncTokenSummary(sDay11, providerId: ProviderID.antigravity.rawValue, now: day11)
+            let loadedDay11 = try store.loadTokenSummary(providerId: ProviderID.antigravity.rawValue, now: day11)
+            expect(loadedDay11.allTime.total == 1_800_000, "F1: allTime accumulates rotated days (1.8M)")
+            expect(loadedDay11.byModelAllTime.count == 2, "F1: byModelAllTime retains both rotated and current models")
+
+            // F8: Equal fetchedAt deduplication & unchanged consecutive quota snapshot skip
+            let qSame = QuotaSnapshot(groups: [
+                QuotaGroup(name: "G", buckets: [QuotaBucket(id: "gemini-5h", name: "5h", window: "5h", remainingFraction: 0.5)])
+            ], fetchedAt: day1)
+            try store.recordQuotaSnapshot(qSame, providerId: ProviderID.antigravity.rawValue)
+            try store.recordQuotaSnapshot(qSame, providerId: ProviderID.antigravity.rawValue)
+            let latestQ = try store.loadLatestQuotaSnapshot(providerId: ProviderID.antigravity.rawValue)
+            expect(latestQ?.groups.first?.buckets.count == 1, "F8: no duplicate buckets on equal fetchedAt")
+            let qHist = try store.loadQuotaHistory(providerId: ProviderID.antigravity.rawValue, bucketId: "gemini-5h", limit: 10)
+            expect(qHist.count == 1, "F8: unchanged consecutive quota snapshot skipped")
+
+            // F3 + F5: OpenCode standard session schema (no tokens_* columns) + cache.write
+            let ocDB = dir.appendingPathComponent("oc-std.db")
+            var rawDB: OpaquePointer?
+            expect(sqlite3_open(ocDB.path, &rawDB) == SQLITE_OK, "open oc-std.db")
+            if let rawDB {
+                let schema = """
+                CREATE TABLE session (id TEXT PRIMARY KEY, project_id TEXT, title TEXT, time_created INTEGER, time_updated INTEGER);
+                CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, time_created INTEGER, data TEXT);
+                INSERT INTO session VALUES ('ses_1', 'p1', 'Standard OpenCode Title', 1765000000000, 1765000000000);
+                INSERT INTO message VALUES ('m1', 'ses_1', 1765000000000, '{"role":"assistant","modelID":"qwen3.5","tokens":{"input":100,"output":50,"reasoning":25,"cache":{"read":200,"write":500}}}');
+                """
+                sqlite3_exec(rawDB, schema, nil, nil, nil)
+                sqlite3_close(rawDB)
+            }
+            let ocRes = OpenCodeProvider(databaseURL: ocDB).scanTokens(now: day1)
+            if case .success(let ocSum) = ocRes {
+                expect(ocSum.recentSessions.first?.title == "Standard OpenCode Title", "F3: standard session title parsed")
+                expect(ocSum.allTime.input == 600, "F5: cache.write included in input (100+500)")
+                expect(ocSum.allTime.total == 875, "F5: total includes cache.write (875)")
+            } else {
+                expect(false, "OpenCode scan failed")
+            }
+
+            // F4: Claude Code subagent sessionId aggregation (no duplicate conversationIds)
+            let ccRoot = dir.appendingPathComponent("claude", isDirectory: true)
+            let ccSessDir = ccRoot.appendingPathComponent("projects/proj-a/sess-abc/subagents", isDirectory: true)
+            try fm.createDirectory(at: ccSessDir, withIntermediateDirectories: true)
+            let mainLine = #"{"sessionId":"sess-abc","timestamp":"2026-12-09T10:00:00Z","message":{"model":"claude-sonnet-4","usage":{"input_tokens":100,"output_tokens":50}}}"#
+            let subLine = #"{"sessionId":"sess-abc","timestamp":"2026-12-09T10:05:00Z","message":{"model":"claude-sonnet-4","usage":{"input_tokens":200,"output_tokens":100}}}"#
+            try mainLine.write(to: ccRoot.appendingPathComponent("projects/proj-a/sess-abc.jsonl"), atomically: true, encoding: .utf8)
+            try subLine.write(to: ccSessDir.appendingPathComponent("agent-1.jsonl"), atomically: true, encoding: .utf8)
+
+            let ccRes = ClaudeCodeProvider(rootDirectory: ccRoot).scanTokens(now: day1)
+            if case .success(let ccSum) = ccRes {
+                expect(ccSum.recentSessions.count == 1, "F4: main + subagent merged into 1 session")
+                expect(ccSum.recentSessions.first?.counts.total == 450, "F4: merged session total = 450")
+                expect(ccSum.recentSessions.first?.title == "proj-a", "F4: fallback title skips 'subagents'")
+            } else {
+                expect(false, "ClaudeCode scan failed")
+            }
+        } catch {
+            expect(false, "unexpected error: \(error)")
+        }
+        print("PASS: testReviewRound1Regressions")
     }
 }

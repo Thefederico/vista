@@ -75,7 +75,10 @@ public final class ClaudeCodeProvider: UsageProvider, @unchecked Sendable {
         var model7Days: [String: TokenCounts] = [:]
         var modelAllTime: [String: TokenCounts] = [:]
         var dailyBuckets: [Date: TokenCounts] = [:]
-        var sessions: [SessionTokenUsage] = []
+        var sessionBuckets: [String: TokenCounts] = [:]
+        var sessionModels: [String: [String: Int64]] = [:]
+        var sessionLastMod: [String: Date] = [:]
+        var sessionFallbackTitles: [String: String] = [:]
 
         var scannedFiles = 0
         var skippedMalformed = 0
@@ -85,24 +88,33 @@ public final class ClaudeCodeProvider: UsageProvider, @unchecked Sendable {
             includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
             options: [.skipsHiddenFiles]
         ) {
-            let decoder = JSONDecoder()
+            var candidateFiles: [(url: URL, modDate: Date)] = []
             for case let fileURL as URL in enumerator {
                 guard fileURL.pathExtension == "jsonl" else { continue }
-                scannedFiles += 1
-                if scannedFiles > 5000 { break }
-
                 let attrs = try? fileURL.resourceValues(forKeys: [.contentModificationDateKey])
-                let fileMod = attrs?.contentModificationDate ?? now
+                candidateFiles.append((fileURL, attrs?.contentModificationDate ?? now))
+            }
+            candidateFiles.sort { $0.modDate > $1.modDate }
 
+            let decoder = JSONDecoder()
+            for (fileURL, fileMod) in candidateFiles.prefix(5000) {
                 guard let content = try? String(contentsOf: fileURL, encoding: .utf8) else { continue }
-                var sessionCounts = TokenCounts()
-                var sessionModelTotals: [String: Int64] = [:]
-                var sessionLatestTs = fileMod
+                var fileCounts = TokenCounts()
+                var fileModelTotals: [String: Int64] = [:]
+                var fileLatestTs = fileMod
                 var resolvedSessionId = fileURL.deletingPathExtension().lastPathComponent
 
                 for rawLine in content.split(separator: "\n", omittingEmptySubsequences: true) {
-                    guard let lineData = rawLine.data(using: .utf8),
-                          let entry = try? decoder.decode(ClaudeTranscriptLine.self, from: lineData) else {
+                    guard let lineData = rawLine.data(using: .utf8) else {
+                        skippedMalformed += 1
+                        continue
+                    }
+                    let entry: ClaudeTranscriptLine
+                    if let decoded = try? decoder.decode(ClaudeTranscriptLine.self, from: lineData) {
+                        entry = decoded
+                    } else if (try? JSONSerialization.jsonObject(with: lineData)) != nil {
+                        continue
+                    } else {
                         skippedMalformed += 1
                         continue
                     }
@@ -126,13 +138,13 @@ public final class ClaudeCodeProvider: UsageProvider, @unchecked Sendable {
                     } else {
                         ts = fileMod
                     }
-                    if ts > sessionLatestTs { sessionLatestTs = ts }
+                    if ts > fileLatestTs { fileLatestTs = ts }
 
                     let model = (entry.message?.model?.isEmpty == false ? entry.message!.model! : "claude-code")
                     allTimeCounts.add(counts)
                     modelAllTime[model, default: TokenCounts()].add(counts)
-                    sessionCounts.add(counts)
-                    sessionModelTotals[model, default: 0] += counts.total
+                    fileCounts.add(counts)
+                    fileModelTotals[model, default: 0] += counts.total
 
                     if ts >= startToday {
                         todayCounts.add(counts)
@@ -146,17 +158,23 @@ public final class ClaudeCodeProvider: UsageProvider, @unchecked Sendable {
                     }
                 }
 
-                if sessionCounts.total > 0 {
-                    let topModel = sessionModelTotals.max(by: { $0.value < $1.value })?.key
-                    let title = sessionTitles[resolvedSessionId]
-                        ?? fileURL.deletingLastPathComponent().lastPathComponent
-                    sessions.append(SessionTokenUsage(
-                        conversationId: resolvedSessionId,
-                        title: title,
-                        lastModified: sessionLatestTs,
-                        counts: sessionCounts,
-                        primaryModel: topModel
-                    ))
+                if fileCounts.total > 0 {
+                    scannedFiles += 1
+                    sessionBuckets[resolvedSessionId, default: TokenCounts()].add(fileCounts)
+                    for (model, total) in fileModelTotals {
+                        sessionModels[resolvedSessionId, default: [:]][model, default: 0] += total
+                    }
+                    if let prev = sessionLastMod[resolvedSessionId] {
+                        if fileLatestTs > prev { sessionLastMod[resolvedSessionId] = fileLatestTs }
+                    } else {
+                        sessionLastMod[resolvedSessionId] = fileLatestTs
+                    }
+                    if sessionFallbackTitles[resolvedSessionId] == nil {
+                        let parentName = fileURL.deletingLastPathComponent().lastPathComponent
+                        if parentName != "subagents" && !parentName.isEmpty {
+                            sessionFallbackTitles[resolvedSessionId] = parentName
+                        }
+                    }
                 }
             }
         }
@@ -172,10 +190,22 @@ public final class ClaudeCodeProvider: UsageProvider, @unchecked Sendable {
             )
         }
 
-        let recentSessions = sessions
-            .sorted { $0.lastModified > $1.lastModified }
-            .prefix(15)
-            .map { $0 }
+        let recentSessions = sessionBuckets.map { sid, counts in
+            let topModel = sessionModels[sid]?.max(by: { $0.value < $1.value })?.key
+            let title = sessionTitles[sid]
+                ?? sessionFallbackTitles[sid]
+                ?? String(sid.prefix(12))
+            return SessionTokenUsage(
+                conversationId: sid,
+                title: title,
+                lastModified: sessionLastMod[sid] ?? now,
+                counts: counts,
+                primaryModel: topModel
+            )
+        }
+        .sorted { $0.lastModified > $1.lastModified }
+        .prefix(15)
+        .map { $0 }
 
         let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000.0
         return .success(TokenSummary(
