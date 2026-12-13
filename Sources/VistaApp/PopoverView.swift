@@ -114,12 +114,18 @@ struct PopoverView: View {
                 .help("Copy quota & token summary")
 
                 Button(action: { store.refreshAll() }) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(palette.accent)
-                        .rotationEffect(.degrees(store.isRefreshing ? 360 : 0))
-                        .animation(store.isRefreshing ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default, value: store.isRefreshing)
-                        .frame(width: 22, height: 22)
+                    TimelineView(.animation(paused: !store.isRefreshing)) { context in
+                        let angle = store.isRefreshing
+                            ? (context.date.timeIntervalSinceReferenceDate / 0.9)
+                                .truncatingRemainder(dividingBy: 1.0) * 360
+                            : 0
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(palette.accent)
+                            .frame(width: 22, height: 22)
+                            .rotationEffect(.degrees(angle))
+                    }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Refresh quota & local transcripts")
