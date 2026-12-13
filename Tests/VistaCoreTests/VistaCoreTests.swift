@@ -14,7 +14,7 @@ struct VistaTestRunner {
         }
     }
 
-    static func main() {
+    static func main() async {
         testFormattingBasics()
         testParsePlantedUsage()
         testParseMalformedUsageThrows()
@@ -28,9 +28,10 @@ struct VistaTestRunner {
         testProviderScopeMetadata()
         testHistoryStoreCombinedAndExporter()
         testReviewRound1Regressions()
+        await testVistaUpdaterModule()
 
         if failures == 0 {
-            print("ALL 13 TEST SUITES PASSED (0 failures)")
+            print("ALL 14 TEST SUITES PASSED (0 failures)")
             exit(0)
         } else {
             print("\(failures) ASSERTION(S) FAILED")

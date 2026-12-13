@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import VistaCore
+import VistaUpdater
 
 @MainActor
 final class PopoverUIState: ObservableObject {
@@ -18,6 +19,7 @@ final class PopoverUIState: ObservableObject {
 struct PopoverView: View {
     @ObservedObject var store: VistaStore
     @ObservedObject var prefs: VistaPreferences
+    @ObservedObject var updater: UpdateManager
     @StateObject private var uiState: PopoverUIState
 
     private let enableScroll: Bool
@@ -43,11 +45,13 @@ struct PopoverView: View {
                     let maxScrollHeight = min(820, max(540, (NSScreen.main?.visibleFrame.height ?? 900) - 96))
                     ScrollView(.vertical, showsIndicators: true) {
                         VStack(alignment: .leading, spacing: 10) {
+                            UpdateBannerView(updater: updater, palette: palette)
                             dashboardView
                         }
                     }
                     .frame(maxHeight: maxScrollHeight)
                 } else {
+                    UpdateBannerView(updater: updater, palette: palette)
                     dashboardView
                 }
 
@@ -65,9 +69,16 @@ struct PopoverView: View {
     }
 
     @MainActor
-    init(store: VistaStore, prefs: VistaPreferences, initialSettingsOpen: Bool = false, enableScroll: Bool = true) {
+    init(
+        store: VistaStore,
+        prefs: VistaPreferences,
+        updater: UpdateManager = UpdateManager(),
+        initialSettingsOpen: Bool = false,
+        enableScroll: Bool = true
+    ) {
         self.store = store
         self.prefs = prefs
+        self.updater = updater
         self.enableScroll = enableScroll
         _uiState = StateObject(wrappedValue: PopoverUIState(initialSettingsOpen: initialSettingsOpen))
     }
@@ -587,6 +598,8 @@ struct PopoverView: View {
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(palette.danger)
             }
+
+            UpdateSettingsSection(updater: updater, autoCheckUpdates: $prefs.autoCheckUpdates, palette: palette)
         }
     }
 

@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 import VistaCore
+import VistaUpdater
 
 @main
 struct VistaMain {
@@ -319,6 +320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var popover: NSPopover?
     private let store = VistaStore()
     private let prefs = VistaPreferences()
+    private let updater = UpdateManager()
     private var refreshTimer: Timer?
     private var cancellables: Set<AnyCancellable> = []
 
@@ -334,7 +336,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let pop = NSPopover()
         pop.behavior = .transient
-        pop.contentViewController = NSHostingController(rootView: PopoverView(store: store, prefs: prefs))
+        pop.contentViewController = NSHostingController(rootView: PopoverView(store: store, prefs: prefs, updater: updater))
         popover = pop
 
         store.onUpdate = { [weak self] in
@@ -361,6 +363,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         store.refreshAll()
         rescheduleTimer()
+        updater.checkInBackgroundIfNeeded(autoCheckEnabled: prefs.autoCheckUpdates)
     }
 
     @objc private func togglePopover(_ sender: AnyObject?) {

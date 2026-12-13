@@ -135,6 +135,7 @@ public final class VistaPreferences: ObservableObject, @unchecked Sendable {
     @Published public var showLowQuotaBadge: Bool { didSet { save() } }
     @Published public var showQuotaHistory: Bool { didSet { save() } }
     @Published public var showProviderBreakdown: Bool { didSet { save() } }
+    @Published public var autoCheckUpdates: Bool { didSet { save() } }
 
     private let defaults: UserDefaults
     private let prefix = "vista.pref."
@@ -154,6 +155,7 @@ public final class VistaPreferences: ObservableObject, @unchecked Sendable {
         self.showLowQuotaBadge = defaults.object(forKey: prefix + "showLowQuotaBadge") as? Bool ?? true
         self.showQuotaHistory = defaults.object(forKey: prefix + "showQuotaHistory") as? Bool ?? true
         self.showProviderBreakdown = defaults.object(forKey: prefix + "showProviderBreakdown") as? Bool ?? true
+        self.autoCheckUpdates = defaults.object(forKey: prefix + "autoCheckUpdates") as? Bool ?? true
     }
 
     private func save() {
@@ -169,6 +171,7 @@ public final class VistaPreferences: ObservableObject, @unchecked Sendable {
         defaults.set(showLowQuotaBadge, forKey: prefix + "showLowQuotaBadge")
         defaults.set(showQuotaHistory, forKey: prefix + "showQuotaHistory")
         defaults.set(showProviderBreakdown, forKey: prefix + "showProviderBreakdown")
+        defaults.set(autoCheckUpdates, forKey: prefix + "autoCheckUpdates")
     }
 }
 

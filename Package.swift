@@ -8,6 +8,7 @@ let package = Package(
     ],
     products: [
         .library(name: "VistaCore", targets: ["VistaCore"]),
+        .library(name: "VistaUpdater", targets: ["VistaUpdater"]),
         .executable(name: "VistaApp", targets: ["VistaApp"])
     ],
     targets: [
@@ -18,14 +19,18 @@ let package = Package(
                 .linkedLibrary("sqlite3")
             ]
         ),
+        .target(
+            name: "VistaUpdater",
+            path: "Sources/VistaUpdater"
+        ),
         .executableTarget(
             name: "VistaApp",
-            dependencies: ["VistaCore"],
+            dependencies: ["VistaCore", "VistaUpdater"],
             path: "Sources/VistaApp"
         ),
         .executableTarget(
             name: "VistaTests",
-            dependencies: ["VistaCore"],
+            dependencies: ["VistaCore", "VistaUpdater"],
             path: "Tests/VistaCoreTests"
         )
     ]
