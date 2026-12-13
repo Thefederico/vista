@@ -35,6 +35,17 @@ swift run VistaTests
 ./dist/Vista.app/Contents/MacOS/VistaApp --probe
 ```
 
+## Releases
+
+Vista uses Semantic Versioning tags (`vMAJOR.MINOR.PATCH`, separate from internal `100x/*` checkpoints):
+
+```bash
+# Build, test, probe, and package dist/Vista-<version>-macOS-<arch>.zip (+ .sha256)
+./scripts/release.sh 0.1.0
+```
+
+Pushing a `v*` tag triggers [release.yml](.github/workflows/release.yml) to build and attach the `.zip` archive to a GitHub Release.
+
 ## Honest Limits
 
 - Antigravity quota data comes exclusively from `agy usage --json`.
