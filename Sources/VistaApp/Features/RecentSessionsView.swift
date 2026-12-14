@@ -28,7 +28,11 @@ struct RecentSessionsView: View {
             } else {
                 ForEach(sessions.prefix(4)) { session in
                     let isHovered = uiState.hoveredSessionId == session.id
-                    HStack(spacing: VistaSpacing.itemGap) {
+                    let canOpen = SessionLauncher.canOpen(session)
+                    let tok = includeCache ? session.counts.total : session.counts.nonCachedTotal
+                    let tokenHelp = "Total: \(VistaFormat.exactTokens(tok)) tokens (IN \(VistaFormat.exactTokens(session.counts.input)) · OUT \(VistaFormat.exactTokens(session.counts.output)) · CACHE \(VistaFormat.exactTokens(session.counts.cacheRead)))"
+
+                    let rowContent = HStack(spacing: VistaSpacing.itemGap) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(session.title)
                                 .font(VistaTypography.bodyCompact)
@@ -45,7 +49,11 @@ struct RecentSessionsView: View {
                             }
                         }
                         Spacer()
-                        let tok = includeCache ? session.counts.total : session.counts.nonCachedTotal
+                        if canOpen && isHovered {
+                            Image(systemName: "terminal")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(palette.mute)
+                        }
                         Text(VistaFormat.compactTokens(tok))
                             .font(VistaTypography.monoMetric)
                             .monospacedDigit()
@@ -67,7 +75,18 @@ struct RecentSessionsView: View {
                             }
                         }
                     }
-                    .help("Total: \(VistaFormat.exactTokens(includeCache ? session.counts.total : session.counts.nonCachedTotal)) tokens (IN \(VistaFormat.exactTokens(session.counts.input)) · OUT \(VistaFormat.exactTokens(session.counts.output)) · CACHE \(VistaFormat.exactTokens(session.counts.cacheRead)))")
+                    .help(canOpen ? "Click to open in default terminal · \(tokenHelp)" : tokenHelp)
+
+                    if canOpen {
+                        Button(action: {
+                            SessionLauncher.openInDefaultTerminal(session)
+                        }) {
+                            rowContent
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        rowContent
+                    }
                 }
             }
         }

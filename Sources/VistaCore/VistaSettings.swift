@@ -137,6 +137,13 @@ public final class VistaPreferences: ObservableObject, @unchecked Sendable {
     @Published public var showProviderBreakdown: Bool { didSet { save() } }
     @Published public var autoCheckUpdates: Bool { didSet { save() } }
     @Published public var opencodeApiKey: String { didSet { save() } }
+    @Published public var deviceId: String { didSet { save() } }
+    @Published public var deviceName: String { didSet { save() } }
+    @Published public var syncSharingEnabled: Bool { didSet { save() } }
+    @Published public var syncPort: Int { didSet { save() } }
+    @Published public var syncAuthToken: String { didSet { save() } }
+    @Published public var syncPeers: [SyncPeerConfig] { didSet { save() } }
+    @Published public var deviceScope: DeviceScope { didSet { save() } }
 
     public static let opencodeApiKeyStorageKey = "vista.pref.opencodeApiKey"
 
@@ -160,6 +167,28 @@ public final class VistaPreferences: ObservableObject, @unchecked Sendable {
         self.showProviderBreakdown = defaults.object(forKey: prefix + "showProviderBreakdown") as? Bool ?? true
         self.autoCheckUpdates = defaults.object(forKey: prefix + "autoCheckUpdates") as? Bool ?? true
         self.opencodeApiKey = defaults.string(forKey: Self.opencodeApiKeyStorageKey) ?? ""
+
+        if let storedDeviceId = defaults.string(forKey: prefix + "deviceId"), !storedDeviceId.isEmpty {
+            self.deviceId = storedDeviceId
+        } else {
+            let generated = UUID().uuidString
+            defaults.set(generated, forKey: prefix + "deviceId")
+            self.deviceId = generated
+        }
+        let defaultHostName = Host.current().localizedName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.deviceName = defaults.string(forKey: prefix + "deviceName").flatMap { $0.isEmpty ? nil : $0 }
+            ?? (defaultHostName?.isEmpty == false ? defaultHostName! : "This Mac")
+        self.syncSharingEnabled = defaults.object(forKey: prefix + "syncSharingEnabled") as? Bool ?? false
+        let storedPort = defaults.object(forKey: prefix + "syncPort") as? Int
+        self.syncPort = storedPort.flatMap { (1...65535).contains($0) ? $0 : nil } ?? SyncPeerConfig.defaultPort
+        self.syncAuthToken = defaults.string(forKey: prefix + "syncAuthToken") ?? ""
+        if let peersData = defaults.data(forKey: prefix + "syncPeers"),
+           let decodedPeers = try? JSONDecoder().decode([SyncPeerConfig].self, from: peersData) {
+            self.syncPeers = decodedPeers
+        } else {
+            self.syncPeers = []
+        }
+        self.deviceScope = defaults.string(forKey: prefix + "deviceScope").flatMap(DeviceScope.init(rawValue:)) ?? .allMacs
     }
 
     private func save() {
@@ -177,6 +206,15 @@ public final class VistaPreferences: ObservableObject, @unchecked Sendable {
         defaults.set(showProviderBreakdown, forKey: prefix + "showProviderBreakdown")
         defaults.set(autoCheckUpdates, forKey: prefix + "autoCheckUpdates")
         defaults.set(opencodeApiKey, forKey: Self.opencodeApiKeyStorageKey)
+        defaults.set(deviceId, forKey: prefix + "deviceId")
+        defaults.set(deviceName, forKey: prefix + "deviceName")
+        defaults.set(syncSharingEnabled, forKey: prefix + "syncSharingEnabled")
+        defaults.set(syncPort, forKey: prefix + "syncPort")
+        defaults.set(syncAuthToken, forKey: prefix + "syncAuthToken")
+        if let peersData = try? JSONEncoder().encode(syncPeers) {
+            defaults.set(peersData, forKey: prefix + "syncPeers")
+        }
+        defaults.set(deviceScope.rawValue, forKey: prefix + "deviceScope")
     }
 }
 

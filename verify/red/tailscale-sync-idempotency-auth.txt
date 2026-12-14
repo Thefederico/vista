@@ -1,0 +1,69 @@
+# made by 100x verify mutate
+# command: swift run VistaTests
+# defect: Sources/VistaCore/Sync/SyncServer.swift:206 edit: Bypass bearer token authentication in SyncServer
+# exit: 1
+# digest: 4ad344ac112763b7
+FAIL  tailscale-sync-idempotency-auth. a planted defect made the check fail at Sources/VistaCore/Sync/SyncServer.swift:206: edit: Bypass bearer token authentication in SyncServer (exit 1)
+Building for debugging...
+[Planning deferred tasks]
+[1 / 10]
+[3 / 12] VistaCore
+[15 / 137]
+[26 / 137]
+[28 / 137]
+[29 / 137]
+[35 / 137]
+[38 / 137]
+[46 / 137]
+[51 / 137]
+[52 / 137]
+[65 / 137]
+[68 / 137]
+[70 / 137]
+[77 / 137]
+[78 / 137]
+[85 / 137]
+[86 / 137]
+[89 / 137]
+[91 / 137]
+[101 / 137]
+[103 / 137]
+[107 / 137]
+[116 / 137]
+[118 / 137]
+[120 / 137]
+[122 / 137] VistaCore
+[126 / 140] VistaCore
+<project>/Package.swift: VistaCore: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[128 / 140]
+[129 / 140]
+[134 / 140] VistaUpdater
+[138 / 143] VistaUpdater
+<project>/Package.swift: VistaUpdater: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[144 / 148] VistaTests-product
+[145 / 148] VistaTests-product
+<project>/Package.swift: VistaTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/usr/lib' not found
+<project>/Package.swift: VistaTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[147 / 148] VistaTests-product
+Build complete! (18,30 sec)
+PASS: testFormattingBasics
+PASS: testParsePlantedUsage
+PASS: testParseMalformedUsageThrows
+PASS: testStatusBarFormatterModes
+PASS: testScannerPlantedCase
+PASS: testScannerEmptyControl
+PASS: testAgyLocatorMissing
+PASS: testHistoryStoreDeduplicationAndRetention
+PASS: testOpenCodeProviderPlantedAndMissing
+PASS: testOpenCodeQuotaFromAuthConfig
+PASS: testClaudeCodeProviderAlphaPlantedAndMalformed
+PASS: testProviderScopeMetadata
+PASS: testHistoryStoreCombinedAndExporter
+PASS: testReviewRound1Regressions
+PASS: testVistaUpdaterModule
+PASS: testMultiDeviceHistoryStoreIdempotencyAndRemoval
+FAIL 401 unauthorized returned on mismatched bearer token
+PASS: testSyncServerAndClientLoopbackAndAuth
+PASS: testTailscaleDiscoveryPlantedAndMissing
+PASS: testSyncPreferencesPersistence
+1 ASSERTION(S) FAILED

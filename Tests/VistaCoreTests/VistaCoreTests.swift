@@ -30,9 +30,14 @@ struct VistaTestRunner {
         testHistoryStoreCombinedAndExporter()
         testReviewRound1Regressions()
         await testVistaUpdaterModule()
+        testMultiDeviceHistoryStoreIdempotencyAndRemoval()
+        await testSyncServerAndClientLoopbackAndAuth()
+        testTailscaleDiscoveryPlantedAndMissing()
+        testSyncPreferencesPersistence()
+        testSessionLauncherAndProviderMetadata()
 
         if failures == 0 {
-            print("ALL 15 TEST SUITES PASSED (0 failures)")
+            print("ALL 20 TEST SUITES PASSED (0 failures)")
             exit(0)
         } else {
             print("\(failures) ASSERTION(S) FAILED")
@@ -735,5 +740,96 @@ struct VistaTestRunner {
             expect(false, "unexpected error: \(error)")
         }
         print("PASS: testReviewRound1Regressions")
+    }
+
+    static func testSessionLauncherAndProviderMetadata() {
+        let fm = FileManager.default
+        let tmpDir = fm.temporaryDirectory.appendingPathComponent("vista-session-launcher-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: tmpDir) }
+
+        do {
+            try fm.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+
+            let claudeSession = SessionTokenUsage(
+                conversationId: "cc-abc'123",
+                title: "Claude session",
+                lastModified: Date(),
+                counts: TokenCounts(input: 100, output: 50, turns: 1),
+                primaryModel: "claude-sonnet-4",
+                providerId: .claudeCode,
+                workingDirectory: tmpDir.path
+            )
+            let claudePlan = SessionLauncher.launchPlan(for: claudeSession, fileManager: fm)
+            expect(claudePlan != nil, "Claude session has launch plan")
+            expect(claudePlan?.command == "claude --resume 'cc-abc'\\''123'", "Claude command escapes single quotes")
+            expect(claudePlan?.workingDirectory == tmpDir.path, "Claude workingDirectory preserved when existing")
+            expect(claudePlan?.scriptContents.contains("cd '\(tmpDir.path)'\nexec claude --resume") == true, "Claude script cds and execs")
+
+            let opencodeSession = SessionTokenUsage(
+                conversationId: "ses_oc_42",
+                title: "OpenCode session",
+                lastModified: Date(),
+                counts: TokenCounts(input: 100, output: 50, turns: 1),
+                primaryModel: "qwen3.5",
+                providerId: .opencode,
+                workingDirectory: "/nonexistent/vista/path"
+            )
+            let opencodePlan = SessionLauncher.launchPlan(for: opencodeSession, fileManager: fm)
+            expect(opencodePlan?.command == "opencode -s 'ses_oc_42'", "OpenCode command uses -s")
+            expect(opencodePlan?.workingDirectory == nil, "Nonexistent working directory is omitted")
+
+            let agySession = SessionTokenUsage(
+                conversationId: "agy-uuid-99",
+                title: "Antigravity session",
+                lastModified: Date(),
+                counts: TokenCounts(input: 100, output: 50, turns: 1),
+                primaryModel: "gemini-4-hydrogen",
+                providerId: .antigravity
+            )
+            let agyPlan = SessionLauncher.launchPlan(for: agySession, fileManager: fm)
+            expect(agyPlan?.command == "agy --resume 'agy-uuid-99'", "Antigravity command uses agy --resume")
+
+            let remoteSession = SessionTokenUsage(
+                conversationId: "mini::ses_1",
+                title: "[Mini] Remote",
+                lastModified: Date(),
+                counts: TokenCounts(input: 10, output: 10, turns: 1),
+                primaryModel: "claude-sonnet-4",
+                providerId: .claudeCode
+            )
+            expect(SessionLauncher.launchPlan(for: remoteSession, fileManager: fm) == nil, "Remote session cannot launch locally")
+            expect(!SessionLauncher.canOpen(remoteSession), "canOpen false for remote session")
+
+            let scriptURL = try SessionLauncher.createLaunchScript(for: claudePlan!, directory: tmpDir, fileManager: fm)
+            expect(scriptURL.pathExtension == "command", "Launch script uses .command extension")
+            let attrs = try fm.attributesOfItem(atPath: scriptURL.path)
+            let perms = (attrs[.posixPermissions] as? NSNumber)?.intValue ?? 0
+            expect((perms & 0o111) != 0, "Launch script is executable")
+
+            // Verify HistoryStore persists providerId and workingDirectory
+            let dbURL = tmpDir.appendingPathComponent("history.sqlite")
+            let store = try HistoryStore(databaseURL: dbURL)
+            let summary = TokenSummary(
+                today: claudeSession.counts,
+                last7Days: claudeSession.counts,
+                allTime: claudeSession.counts,
+                byModelToday: [],
+                byModel7Days: [],
+                byModelAllTime: [],
+                daily7Days: [],
+                recentSessions: [claudeSession],
+                scannedFiles: 1,
+                skippedMalformedLines: 0,
+                scanDurationMs: 1,
+                scannedAt: Date()
+            )
+            try store.syncTokenSummary(summary, providerId: ProviderID.claudeCode.rawValue, now: Date())
+            let loaded = try store.loadTokenSummary(providerId: ProviderID.claudeCode.rawValue, now: Date())
+            expect(loaded.recentSessions.first?.providerId == .claudeCode, "HistoryStore restores providerId")
+            expect(loaded.recentSessions.first?.workingDirectory == tmpDir.path, "HistoryStore restores workingDirectory")
+        } catch {
+            expect(false, "unexpected error in testSessionLauncherAndProviderMetadata: \(error)")
+        }
+        print("PASS: testSessionLauncherAndProviderMetadata")
     }
 }

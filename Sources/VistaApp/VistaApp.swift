@@ -40,7 +40,8 @@ struct VistaMain {
         let isNoExtras = variant == "no-extras"
         let isOpenCode = variant == "opencode"
         let isClaudeAlpha = variant == "claude-alpha"
-        let isAll = variant == "all"
+        let isAll = variant == "all" || variant == "multi-mac"
+        let isSyncSettings = variant == "sync-settings"
 
         if variant == "menubar" {
             renderMenuBarStrip(to: path)
@@ -217,9 +218,33 @@ struct VistaMain {
                 scanDurationMs: store.tokens.scanDurationMs + ocTokens.scanDurationMs + ccTokens.scanDurationMs,
                 scannedAt: now
             )
+            if variant == "multi-mac" || isSyncSettings {
+                let peer = SyncPeerConfig(name: "Mac mini", host: "100.64.0.10", port: 48215)
+                prefs.syncPeers = [peer]
+                prefs.syncSharingEnabled = isSyncSettings
+                prefs.deviceScope = .allMacs
+                store.syncServerPort = isSyncSettings ? 48215 : nil
+                store.syncedPeers = [
+                    SyncedPeerStatus(
+                        deviceId: "mac-mini-1",
+                        deviceName: "Mac mini",
+                        endpoint: "100.64.0.10:48215",
+                        lastSyncAt: now.addingTimeInterval(-45),
+                        lastError: nil
+                    )
+                ]
+                store.tailscaleStatus = TailscaleStatusResult(
+                    isAvailable: true,
+                    selfIPv4: "100.64.0.2",
+                    selfHostName: "macbook-air",
+                    peers: [
+                        TailscalePeerInfo(hostName: "mac-mini", dnsName: "mac-mini.tailnet.ts.net", ipv4: "100.64.0.10", os: "macOS", online: true)
+                    ]
+                )
+            }
         }
 
-        let view = PopoverView(store: store, prefs: prefs, initialSettingsOpen: isSettings, enableScroll: false)
+        let view = PopoverView(store: store, prefs: prefs, initialSettingsOpen: isSettings || isSyncSettings, enableScroll: false)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2.0
         if let nsImage = renderer.nsImage,
@@ -376,7 +401,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
-        store.refreshAll()
+        store.refreshAll(includeRemote: prefs.deviceScope == .allMacs, peers: prefs.syncPeers)
+        store.applySyncServerSettings(prefs: prefs)
         rescheduleTimer()
         updater.checkInBackgroundIfNeeded(autoCheckEnabled: prefs.autoCheckUpdates)
 
@@ -394,7 +420,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let now = Date()
                 let sameDay = Calendar.current.isDate(store.tokens.scannedAt, inSameDayAs: now)
                 if !sameDay || now.timeIntervalSince(store.tokens.scannedAt) > 30 {
-                    store.refreshTokensOnly()
+                    store.refreshTokensOnly(includeRemote: prefs.deviceScope == .allMacs, peers: prefs.syncPeers)
                 }
             }
             let targetScreen = button.window?.screen ?? NSScreen.main ?? NSScreen.screens.first
@@ -420,7 +446,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard seconds > 0 else { return }
         refreshTimer = Timer.scheduledTimer(withTimeInterval: TimeInterval(seconds), repeats: true) { [weak self] _ in
             Task { @MainActor in
-                self?.store.refreshAll()
+                guard let self else { return }
+                self.store.refreshAll(includeRemote: self.prefs.deviceScope == .allMacs, peers: self.prefs.syncPeers)
             }
         }
     }
@@ -544,6 +571,11 @@ final class VistaStore: ObservableObject {
     @Published var quotaError: String?
     @Published var historyError: String?
     @Published var isRefreshing = false
+    @Published var syncedPeers: [SyncedPeerStatus] = []
+    @Published var syncServerPort: UInt16? = nil
+    @Published var syncServerError: String? = nil
+    @Published var isSyncingPeers = false
+    @Published var tailscaleStatus: TailscaleStatusResult? = nil
 
     private let registry = ProviderRegistry.makeDefault()
     var onUpdate: (() -> Void)?
@@ -574,17 +606,89 @@ final class VistaStore: ObservableObject {
         try await registry.exportHistoryJSON()
     }
 
-    func refreshTokensOnly() {
-        refreshAll()
+    func refreshTokensOnly(includeRemote: Bool = true, peers: [SyncPeerConfig] = []) {
+        refreshAll(includeRemote: includeRemote, peers: peers)
     }
 
-    func refreshAll() {
+    func applySyncServerSettings(prefs: VistaPreferences) {
+        let enabled = prefs.syncSharingEnabled
+        let port = prefs.syncPort
+        let token = prefs.syncAuthToken
+        let deviceId = prefs.deviceId
+        let deviceName = prefs.deviceName
+        Task.detached(priority: .utility) { [registry] in
+            do {
+                let bound = try await registry.configureSyncServer(
+                    enabled: enabled,
+                    port: port,
+                    authToken: token,
+                    deviceId: deviceId,
+                    deviceName: deviceName
+                )
+                await MainActor.run {
+                    self.syncServerPort = bound
+                    self.syncServerError = nil
+                }
+            } catch {
+                await MainActor.run {
+                    self.syncServerPort = nil
+                    self.syncServerError = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    func discoverTailscalePeers() {
+        Task.detached(priority: .utility) {
+            let result = TailscaleDiscovery.discover()
+            await MainActor.run {
+                self.tailscaleStatus = result
+            }
+        }
+    }
+
+    func syncNow(peers: [SyncPeerConfig], includeRemote: Bool) {
+        guard !isSyncingPeers else { return }
+        isSyncingPeers = true
+        Task.detached(priority: .userInitiated) { [registry] in
+            _ = await registry.syncPeers(peers)
+            let updatedPeers = await registry.loadSyncedPeers()
+            await MainActor.run {
+                self.syncedPeers = updatedPeers
+                self.isSyncingPeers = false
+            }
+            await MainActor.run {
+                self.refreshAll(includeRemote: includeRemote, peers: [])
+            }
+        }
+    }
+
+    func removePeer(_ peer: SyncPeerConfig, prefs: VistaPreferences) {
+        prefs.syncPeers.removeAll { $0.id == peer.id }
+        let matchingStatus = syncedPeers.first { $0.endpoint == peer.endpoint }
+        Task.detached(priority: .userInitiated) { [registry] in
+            if let deviceId = matchingStatus?.deviceId {
+                await registry.removeSyncedPeer(deviceId: deviceId)
+            }
+            let updatedPeers = await registry.loadSyncedPeers()
+            await MainActor.run {
+                self.syncedPeers = updatedPeers
+                self.refreshAll(includeRemote: prefs.deviceScope == .allMacs, peers: [])
+            }
+        }
+    }
+
+    func refreshAll(includeRemote: Bool = true, peers: [SyncPeerConfig] = []) {
         guard !isRefreshing else { return }
         isRefreshing = true
 
         Task.detached(priority: .userInitiated) { [registry] in
-            let snapshots = await registry.refreshAll()
-            let combinedRaw = await registry.loadCombinedTokens()
+            if !peers.isEmpty {
+                _ = await registry.syncPeers(peers)
+            }
+            let snapshots = await registry.refreshAll(includeRemote: includeRemote)
+            let combinedRaw = await registry.loadCombinedTokens(includeRemote: includeRemote)
+            let updatedPeers = await registry.loadSyncedPeers()
             let history = await registry.loadQuotaHistory(providerId: .antigravity, bucketId: nil, limit: 80)
             let ocHistory = await registry.loadQuotaHistory(providerId: .opencode, bucketId: nil, limit: 80)
             let dbErr = await registry.historyError
@@ -618,6 +722,7 @@ final class VistaStore: ObservableObject {
             await MainActor.run {
                 self.snapshotsByProvider = byProvider
                 self.combinedTokens = combined
+                self.syncedPeers = updatedPeers
                 self.quotaHistory = history
                 self.quotaHistoryByProvider = [
                     .antigravity: history,

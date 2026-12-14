@@ -351,6 +351,7 @@ public final class OpenCodeProvider: UsageProvider, @unchecked Sendable {
         var sessionModels: [String: [String: Int64]] = [:]
         var sessionLastMod: [String: Date] = [:]
         var sessionTitles: [String: String] = [:]
+        var sessionWorkingDirs: [String: String] = [:]
 
         var skippedMalformed = 0
         var scannedRows = 0
@@ -437,6 +438,26 @@ public final class OpenCodeProvider: UsageProvider, @unchecked Sendable {
                 }
             }
 
+            let dirSQL = """
+            SELECT id, directory
+            FROM \(sessTable)
+            ORDER BY time_updated DESC
+            LIMIT 500;
+            """
+            var dirStmt: OpaquePointer?
+            if sqlite3_prepare_v2(db, dirSQL, -1, &dirStmt, nil) == SQLITE_OK, let dirStmt {
+                defer { sqlite3_finalize(dirStmt) }
+                while sqlite3_step(dirStmt) == SQLITE_ROW {
+                    guard let idPtr = sqlite3_column_text(dirStmt, 0),
+                          let dirPtr = sqlite3_column_text(dirStmt, 1) else { continue }
+                    let sid = String(cString: idPtr)
+                    let dir = String(cString: dirPtr).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !dir.isEmpty {
+                        sessionWorkingDirs[sid] = dir
+                    }
+                }
+            }
+
             let sessSQL = """
             SELECT id, title, model, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, time_updated
             FROM \(sessTable)
@@ -505,7 +526,9 @@ public final class OpenCodeProvider: UsageProvider, @unchecked Sendable {
                 title: sessionTitles[sid] ?? String(sid.prefix(12)),
                 lastModified: sessionLastMod[sid] ?? now,
                 counts: counts,
-                primaryModel: topModel
+                primaryModel: topModel,
+                providerId: .opencode,
+                workingDirectory: sessionWorkingDirs[sid]
             )
         }
         .sorted { $0.lastModified > $1.lastModified }

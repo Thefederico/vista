@@ -42,3 +42,15 @@ ts	id	event	commit	hash	note	result
 2026-12-13T19:22:14Z	history-dedup-retention	sync	a64fd78	aeaeec917933c1b3	Updated HistoryStore with transaction-wrapped quota recording, equal-fetchedAt dedup, daily rollup for 7d models & rotated allTime; verified with VistaTests 13/13	holds
 2026-12-13T19:22:14Z	opencode-readonly	sync	a64fd78	6ff5f591a9a1849b	Updated OpenCodeProvider to query standard session titles independently and include cache.write while preserving ?mode=ro&immutable=1; verified with VistaTests 13/13	holds
 2026-12-13T19:22:14Z	claude-alpha-contract	sync	a64fd78	f892b19d8179698a	Updated ClaudeCodeProvider to sort newest-first and aggregate subagent sessionIds without changing Alpha contract; verified with VistaTests 13/13	holds
+2026-12-14T00:03:18Z	waived-sources-vistaapp-features-tailscalesyncview-swift	waive	5f0e6d2		SwiftUI presentation glue with no domain logic or state persistence.	waived
+2026-12-14T00:03:57Z	tailscale-sync-idempotency-auth	add	5f0e6d2	3aa53f9060a4d634	Multi-device SQLite upsert is idempotent, SyncServer enforces bearer auth, and TailscaleDiscovery falls back gracefully	unchecked
+2026-12-14T00:04:16Z	statusbar-format	run	5f0e6d2	47cc4dd70f1f693d	exit 0, 1.4 s	holds
+2026-12-14T00:04:18Z	history-dedup-retention	run	5f0e6d2	82cf1e19460bdaa2	exit 0, 0.9 s	holds
+2026-12-14T00:04:19Z	opencode-readonly	run	5f0e6d2	83e55973056b8fb8	exit 0, 18.8 s	holds
+2026-12-14T00:04:38Z	claude-alpha-contract	run	5f0e6d2	a7c9c9c3f6690513	exit 0, 18.5 s	holds
+2026-12-14T00:04:56Z	tailscale-sync-idempotency-auth	run	5f0e6d2	3aa53f9060a4d634	exit 0, 1.1 s	holds
+2026-12-14T00:05:23Z	statusbar-format	sync	5f0e6d2	47cc4dd70f1f693d	Added sync preferences to VistaSettings without changing StatusBarFormatter	holds
+2026-12-14T00:05:23Z	history-dedup-retention	sync	5f0e6d2	82cf1e19460bdaa2	Extended HistoryStore schema with remote_* tables while preserving local deduplication	holds
+2026-12-14T00:05:23Z	opencode-readonly	sync	5f0e6d2	83e55973056b8fb8	Unchanged OpenCode read-only behavior, verified by VistaTests 19/19	holds
+2026-12-14T00:05:24Z	claude-alpha-contract	sync	5f0e6d2	a7c9c9c3f6690513	Added includeRemote parameter defaulting to false in ProviderRegistry	holds
+2026-12-14T00:06:08Z	tailscale-sync-idempotency-auth	mutate	5f0e6d2	3aa53f9060a4d634	killed 1, survived 1, invalid 0. 2 planted. Report in verify/mutation/tailscale-sync-idempotency-auth.txt	killed 1 of 2
