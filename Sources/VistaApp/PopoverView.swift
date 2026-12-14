@@ -188,7 +188,7 @@ struct PopoverView: View {
                 VistaIconButton(
                     palette: palette,
                     tint: palette.accent,
-                    action: { store.refreshAll() }
+                    action: { store.refreshAll(includeRemote: prefs.deviceScope == .allMacs, peers: prefs.syncPeers) }
                 ) {
                     TimelineView(.animation(paused: !store.isRefreshing)) { context in
                         let angle = store.isRefreshing
@@ -304,6 +304,39 @@ struct PopoverView: View {
 
     @ViewBuilder
     private var dashboardView: some View {
+        if !store.syncedPeers.isEmpty {
+            HStack(spacing: 6) {
+                Image(systemName: "network")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(palette.signal)
+                Text(prefs.deviceScope == .allMacs
+                     ? "All Macs · \(store.syncedPeers.count + 1) devices"
+                     : "This Mac only")
+                    .font(VistaTypography.labelMicro)
+                    .foregroundStyle(palette.mute)
+                Spacer()
+                HStack(spacing: 2) {
+                    ForEach(DeviceScope.allCases) { scope in
+                        let isSelected = prefs.deviceScope == scope
+                        Button(scope.label) {
+                            prefs.deviceScope = scope
+                            store.refreshAll(includeRemote: scope == .allMacs, peers: prefs.syncPeers)
+                        }
+                        .font(VistaTypography.labelMicro)
+                        .foregroundStyle(isSelected ? palette.ink : palette.mute)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .vistaSegmentedPill(isSelected: isSelected, palette: palette)
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(palette.panel, in: RoundedRectangle(cornerRadius: VistaRadius.sm))
+            .overlay(RoundedRectangle(cornerRadius: VistaRadius.sm).stroke(palette.border, lineWidth: 1))
+        }
+
         if let dbErr = store.historyError {
             HStack(spacing: VistaSpacing.itemGap) {
                 Image(systemName: "externaldrive.badge.exclamationmark")
@@ -688,6 +721,8 @@ struct PopoverView: View {
             settingPicker("REFRESH", selection: $prefs.refreshInterval)
 
             opencodeAuthSection
+
+            TailscaleSyncView(store: store, prefs: prefs, palette: palette)
 
             VStack(alignment: .leading, spacing: VistaSpacing.itemGap) {
                 instrumentToggle("Include cache-read tokens", isOn: $prefs.showCacheSeparately)

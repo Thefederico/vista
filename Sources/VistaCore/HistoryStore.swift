@@ -47,12 +47,12 @@ public enum HistoryStoreError: Error, LocalizedError, Sendable {
     }
 }
 
-private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 public final class HistoryStore: @unchecked Sendable {
     public let databaseURL: URL
-    private let lock = NSLock()
-    private var db: OpaquePointer?
+    let lock = NSLock()
+    var db: OpaquePointer?
 
     public static var defaultDatabaseURL: URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -128,6 +128,7 @@ public final class HistoryStore: @unchecked Sendable {
             title TEXT NOT NULL,
             last_modified REAL NOT NULL,
             primary_model TEXT,
+            working_directory TEXT,
             input_tokens INTEGER NOT NULL,
             cache_read_tokens INTEGER NOT NULL,
             output_tokens INTEGER NOT NULL,
@@ -162,6 +163,80 @@ public final class HistoryStore: @unchecked Sendable {
             all_turns INTEGER NOT NULL,
             updated_at REAL NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS synced_peers (
+            device_id TEXT PRIMARY KEY,
+            device_name TEXT NOT NULL,
+            endpoint TEXT NOT NULL,
+            last_sync_at REAL,
+            last_error TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS remote_daily_usage (
+            device_id TEXT NOT NULL,
+            provider_id TEXT NOT NULL,
+            day_key TEXT NOT NULL,
+            day_start REAL NOT NULL,
+            input_tokens INTEGER NOT NULL,
+            cache_read_tokens INTEGER NOT NULL,
+            output_tokens INTEGER NOT NULL,
+            thinking_tokens INTEGER NOT NULL,
+            turns INTEGER NOT NULL,
+            updated_at REAL NOT NULL,
+            PRIMARY KEY (device_id, provider_id, day_key)
+        );
+
+        CREATE TABLE IF NOT EXISTS remote_session_usage (
+            device_id TEXT NOT NULL,
+            provider_id TEXT NOT NULL,
+            session_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            last_modified REAL NOT NULL,
+            primary_model TEXT,
+            working_directory TEXT,
+            input_tokens INTEGER NOT NULL,
+            cache_read_tokens INTEGER NOT NULL,
+            output_tokens INTEGER NOT NULL,
+            thinking_tokens INTEGER NOT NULL,
+            turns INTEGER NOT NULL,
+            updated_at REAL NOT NULL,
+            PRIMARY KEY (device_id, provider_id, session_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS remote_provider_totals (
+            device_id TEXT NOT NULL,
+            provider_id TEXT NOT NULL,
+            all_input INTEGER NOT NULL,
+            all_cache_read INTEGER NOT NULL,
+            all_output INTEGER NOT NULL,
+            all_thinking INTEGER NOT NULL,
+            all_turns INTEGER NOT NULL,
+            updated_at REAL NOT NULL,
+            PRIMARY KEY (device_id, provider_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS remote_model_usage (
+            device_id TEXT NOT NULL,
+            provider_id TEXT NOT NULL,
+            window_key TEXT NOT NULL,
+            period_key TEXT NOT NULL,
+            model TEXT NOT NULL,
+            input_tokens INTEGER NOT NULL,
+            cache_read_tokens INTEGER NOT NULL,
+            output_tokens INTEGER NOT NULL,
+            thinking_tokens INTEGER NOT NULL,
+            turns INTEGER NOT NULL,
+            updated_at REAL NOT NULL,
+            PRIMARY KEY (device_id, provider_id, window_key, period_key, model)
+        );
+
+        CREATE TABLE IF NOT EXISTS remote_quota_snapshots (
+            device_id TEXT NOT NULL,
+            provider_id TEXT NOT NULL,
+            fetched_at REAL NOT NULL,
+            payload_json BLOB NOT NULL,
+            PRIMARY KEY (device_id, provider_id)
+        );
         """
 
         var errMsg: UnsafeMutablePointer<CChar>?
@@ -170,6 +245,9 @@ public final class HistoryStore: @unchecked Sendable {
             if let errMsg { sqlite3_free(errMsg) }
             throw HistoryStoreError.stepFailed(msg)
         }
+
+        // Additive column migration for existing databases.
+        _ = sqlite3_exec(handle, "ALTER TABLE session_usage ADD COLUMN working_directory TEXT;", nil, nil, nil)
     }
 
     public func recordQuotaSnapshot(_ snapshot: QuotaSnapshot, providerId: String) throws {
@@ -427,12 +505,13 @@ public final class HistoryStore: @unchecked Sendable {
             // 2. Upsert session_usage
             let sessionSQL = """
             INSERT INTO session_usage
-                (provider_id, session_id, title, last_modified, primary_model, input_tokens, cache_read_tokens, output_tokens, thinking_tokens, turns, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (provider_id, session_id, title, last_modified, primary_model, working_directory, input_tokens, cache_read_tokens, output_tokens, thinking_tokens, turns, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(provider_id, session_id) DO UPDATE SET
                 title = excluded.title,
                 last_modified = MAX(session_usage.last_modified, excluded.last_modified),
                 primary_model = COALESCE(excluded.primary_model, session_usage.primary_model),
+                working_directory = COALESCE(excluded.working_directory, session_usage.working_directory),
                 input_tokens = MAX(session_usage.input_tokens, excluded.input_tokens),
                 cache_read_tokens = MAX(session_usage.cache_read_tokens, excluded.cache_read_tokens),
                 output_tokens = MAX(session_usage.output_tokens, excluded.output_tokens),
@@ -458,12 +537,17 @@ public final class HistoryStore: @unchecked Sendable {
                 } else {
                     sqlite3_bind_null(sessionStmt, 5)
                 }
-                sqlite3_bind_int64(sessionStmt, 6, max(0, session.counts.input))
-                sqlite3_bind_int64(sessionStmt, 7, max(0, session.counts.cacheRead))
-                sqlite3_bind_int64(sessionStmt, 8, max(0, session.counts.output))
-                sqlite3_bind_int64(sessionStmt, 9, max(0, session.counts.thinking))
-                sqlite3_bind_int64(sessionStmt, 10, Int64(max(0, session.counts.turns)))
-                sqlite3_bind_double(sessionStmt, 11, nowSec)
+                if let workingDir = session.workingDirectory, !workingDir.isEmpty {
+                    sqlite3_bind_text(sessionStmt, 6, workingDir, -1, sqliteTransient)
+                } else {
+                    sqlite3_bind_null(sessionStmt, 6)
+                }
+                sqlite3_bind_int64(sessionStmt, 7, max(0, session.counts.input))
+                sqlite3_bind_int64(sessionStmt, 8, max(0, session.counts.cacheRead))
+                sqlite3_bind_int64(sessionStmt, 9, max(0, session.counts.output))
+                sqlite3_bind_int64(sessionStmt, 10, max(0, session.counts.thinking))
+                sqlite3_bind_int64(sessionStmt, 11, Int64(max(0, session.counts.turns)))
+                sqlite3_bind_double(sessionStmt, 12, nowSec)
                 if sqlite3_step(sessionStmt) != SQLITE_DONE {
                     throw HistoryStoreError.stepFailed(String(cString: sqlite3_errmsg(db)))
                 }
@@ -681,13 +765,13 @@ public final class HistoryStore: @unchecked Sendable {
     private func queryRecentSessions(db: OpaquePointer, providerId: String?, limit: Int) throws -> [SessionTokenUsage] {
         let sql = providerId == nil
             ? """
-              SELECT session_id, title, last_modified, primary_model, input_tokens, cache_read_tokens, output_tokens, thinking_tokens, turns
+              SELECT provider_id, session_id, title, last_modified, primary_model, working_directory, input_tokens, cache_read_tokens, output_tokens, thinking_tokens, turns
               FROM session_usage
               ORDER BY last_modified DESC
               LIMIT ?;
               """
             : """
-              SELECT session_id, title, last_modified, primary_model, input_tokens, cache_read_tokens, output_tokens, thinking_tokens, turns
+              SELECT provider_id, session_id, title, last_modified, primary_model, working_directory, input_tokens, cache_read_tokens, output_tokens, thinking_tokens, turns
               FROM session_usage
               WHERE provider_id = ?
               ORDER BY last_modified DESC
@@ -707,25 +791,31 @@ public final class HistoryStore: @unchecked Sendable {
 
         var result: [SessionTokenUsage] = []
         while sqlite3_step(stmt) == SQLITE_ROW {
-            let sid = String(cString: sqlite3_column_text(stmt, 0))
-            let title = String(cString: sqlite3_column_text(stmt, 1))
-            let lastMod = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 2))
-            let primaryModel: String? = sqlite3_column_type(stmt, 3) == SQLITE_NULL
+            let pId = String(cString: sqlite3_column_text(stmt, 0))
+            let sid = String(cString: sqlite3_column_text(stmt, 1))
+            let title = String(cString: sqlite3_column_text(stmt, 2))
+            let lastMod = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 3))
+            let primaryModel: String? = sqlite3_column_type(stmt, 4) == SQLITE_NULL
                 ? nil
-                : String(cString: sqlite3_column_text(stmt, 3))
+                : String(cString: sqlite3_column_text(stmt, 4))
+            let workingDir: String? = sqlite3_column_type(stmt, 5) == SQLITE_NULL
+                ? nil
+                : String(cString: sqlite3_column_text(stmt, 5))
             let counts = TokenCounts(
-                input: sqlite3_column_int64(stmt, 4),
-                cacheRead: sqlite3_column_int64(stmt, 5),
-                output: sqlite3_column_int64(stmt, 6),
-                thinking: sqlite3_column_int64(stmt, 7),
-                turns: Int(sqlite3_column_int64(stmt, 8))
+                input: sqlite3_column_int64(stmt, 6),
+                cacheRead: sqlite3_column_int64(stmt, 7),
+                output: sqlite3_column_int64(stmt, 8),
+                thinking: sqlite3_column_int64(stmt, 9),
+                turns: Int(sqlite3_column_int64(stmt, 10))
             )
             result.append(SessionTokenUsage(
                 conversationId: sid,
                 title: title,
                 lastModified: lastMod,
                 counts: counts,
-                primaryModel: primaryModel
+                primaryModel: primaryModel,
+                providerId: ProviderID(rawValue: pId),
+                workingDirectory: workingDir
             ))
         }
         return result
@@ -803,7 +893,7 @@ public final class HistoryStore: @unchecked Sendable {
         return result
     }
 
-    private static func elementwiseMax(_ a: TokenCounts, _ b: TokenCounts) -> TokenCounts {
+    static func elementwiseMax(_ a: TokenCounts, _ b: TokenCounts) -> TokenCounts {
         TokenCounts(
             input: max(a.input, b.input),
             cacheRead: max(a.cacheRead, b.cacheRead),
@@ -886,7 +976,7 @@ public final class HistoryStore: @unchecked Sendable {
         return result
     }
 
-    private func execSQL(_ db: OpaquePointer, _ sql: String) throws {
+    func execSQL(_ db: OpaquePointer, _ sql: String) throws {
         var errMsg: UnsafeMutablePointer<CChar>?
         if sqlite3_exec(db, sql, nil, nil, &errMsg) != SQLITE_OK {
             let msg = errMsg.map { String(cString: $0) } ?? "SQLite exec failed"
@@ -895,7 +985,7 @@ public final class HistoryStore: @unchecked Sendable {
         }
     }
 
-    private static func dayKeyFormatter() -> DateFormatter {
+    static func dayKeyFormatter() -> DateFormatter {
         let fmt = DateFormatter()
         fmt.calendar = Calendar(identifier: .gregorian)
         fmt.locale = Locale(identifier: "en_US_POSIX")

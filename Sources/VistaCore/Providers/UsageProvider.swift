@@ -66,6 +66,7 @@ public protocol UsageProvider: Sendable {
 public actor ProviderRegistry {
     private let providers: [any UsageProvider]
     private let historyStore: HistoryStore?
+    private lazy var syncCoordinator = SyncCoordinator(historyStore: historyStore)
     public let historyError: String?
 
     public init(providers: [any UsageProvider], historyStore: HistoryStore? = nil, historyError: String? = nil) {
@@ -95,7 +96,7 @@ public actor ProviderRegistry {
         )
     }
 
-    public func refreshAll(now: Date = Date()) async -> [ProviderSnapshot] {
+    public func refreshAll(now: Date = Date(), includeRemote: Bool = false) async -> [ProviderSnapshot] {
         var results: [ProviderSnapshot] = []
         for provider in providers {
             let pid = provider.providerId.rawValue
@@ -119,7 +120,7 @@ public actor ProviderRegistry {
             case .success(let fresh):
                 if let historyStore {
                     try? historyStore.syncTokenSummary(fresh, providerId: pid, now: now)
-                    if let persisted = try? historyStore.loadTokenSummary(providerId: pid, now: now) {
+                    if let persisted = try? historyStore.loadCombinedTokenSummary(providerId: pid, includeRemote: includeRemote, now: now) {
                         tokens = TokenSummary(
                             today: persisted.today,
                             last7Days: persisted.last7Days,
@@ -142,7 +143,7 @@ public actor ProviderRegistry {
                 }
             case .failure(let err):
                 scanError = err.localizedDescription
-                if let cached = try? historyStore?.loadTokenSummary(providerId: pid, now: now) {
+                if let cached = try? historyStore?.loadCombinedTokenSummary(providerId: pid, includeRemote: includeRemote, now: now) {
                     tokens = cached
                 }
             }
@@ -159,8 +160,40 @@ public actor ProviderRegistry {
         return results
     }
 
-    public func loadCombinedTokens(now: Date = Date()) -> TokenSummary {
-        (try? historyStore?.loadTokenSummary(providerId: nil, now: now)) ?? .empty
+    public func loadCombinedTokens(includeRemote: Bool = false, now: Date = Date()) -> TokenSummary {
+        (try? historyStore?.loadCombinedTokenSummary(providerId: nil, includeRemote: includeRemote, now: now)) ?? .empty
+    }
+
+    public func loadSyncedPeers() -> [SyncedPeerStatus] {
+        (try? historyStore?.loadSyncedPeers()) ?? []
+    }
+
+    public func loadRemoteLatestQuotas(providerId: ProviderID) -> [(deviceName: String, snapshot: QuotaSnapshot)] {
+        (try? historyStore?.loadRemoteLatestQuotas(providerId: providerId.rawValue)) ?? []
+    }
+
+    public func removeSyncedPeer(deviceId: String) {
+        try? historyStore?.removeSyncedPeer(deviceId: deviceId)
+    }
+
+    public func configureSyncServer(
+        enabled: Bool,
+        port: Int,
+        authToken: String,
+        deviceId: String,
+        deviceName: String
+    ) async throws -> UInt16? {
+        try await syncCoordinator.configureServer(
+            enabled: enabled,
+            port: port,
+            authToken: authToken,
+            deviceId: deviceId,
+            deviceName: deviceName
+        )
+    }
+
+    public func syncPeers(_ peers: [SyncPeerConfig], now: Date = Date()) async -> [SyncedPeerStatus] {
+        await syncCoordinator.syncPeers(peers, now: now)
     }
 
     public func exportHistoryJSON() throws -> Data {

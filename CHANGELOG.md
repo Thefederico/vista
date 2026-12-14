@@ -5,6 +5,25 @@ All notable changes to Vista will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-14
+
+### Added
+- **Copy resume command button in `RecentSessionsView`**: Added a quick-copy action to copy the session resume command (with `cd` into the session's working directory when available) via `SessionLauncher`, covered by `VistaCoreTests`.
+
+### Fixed
+- **App Transport Security for Tailscale sync**: Added `NSAppTransportSecurity` (`NSAllowsArbitraryLoads`) to the generated `Info.plist` in `scripts/build-app.sh`.
+- **Git ignore**: Added `.codegraph/` to `.gitignore`.
+
+## [0.4.0] - 2026-12-13
+
+### Added
+- **Click-to-open sessions in default OS terminal**: Clicking a local session in **RECENT SESSIONS** launches a temporary `.command` script via `NSWorkspace` in the OS default terminal, `cd`s into the session's working directory (when available), and resumes the session (`claude --resume` for Claude Code, `opencode -s` for OpenCode, `agy --resume` for Antigravity).
+- **Provider & working directory metadata on `SessionTokenUsage`**: Extracted from `ClaudeCodeProvider`, `OpenCodeProvider`, and `TranscriptScanner`, and persisted in `HistoryStore` (`session_usage.working_directory`).
+- **Tailscale Multi-Device Sync**: Added `SyncServer`, `SyncClient`, `SyncCoordinator`, `TailscaleDiscovery`, `TailscaleSyncView`, and `HistoryStore+Sync` for peer-to-peer usage aggregation across devices over Tailscale.
+
+### Tests
+- Added `testSessionLauncherAndProviderMetadata` and Tailscale sync test suites in `VistaTests`.
+
 ## [0.3.1] - 2026-12-13
 
 ### Fixed

@@ -51,19 +51,25 @@ public struct SessionTokenUsage: Codable, Equatable, Sendable, Identifiable {
     public let lastModified: Date
     public let counts: TokenCounts
     public let primaryModel: String?
+    public let providerId: ProviderID?
+    public let workingDirectory: String?
 
     public init(
         conversationId: String,
         title: String,
         lastModified: Date,
         counts: TokenCounts,
-        primaryModel: String?
+        primaryModel: String?,
+        providerId: ProviderID? = nil,
+        workingDirectory: String? = nil
     ) {
         self.conversationId = conversationId
         self.title = title
         self.lastModified = lastModified
         self.counts = counts
         self.primaryModel = primaryModel
+        self.providerId = providerId
+        self.workingDirectory = workingDirectory
     }
 }
 
@@ -270,7 +276,8 @@ public final class TranscriptScanner: @unchecked Sendable {
                         title: title,
                         lastModified: modDate,
                         counts: sessionCounts,
-                        primaryModel: topModel
+                        primaryModel: topModel,
+                        providerId: .antigravity
                     )
                 )
             }

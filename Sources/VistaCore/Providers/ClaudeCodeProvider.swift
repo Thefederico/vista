@@ -15,6 +15,7 @@ private struct ClaudeTranscriptLine: Decodable {
     let type: String?
     let timestamp: String?
     let sessionId: String?
+    let cwd: String?
     let message: MessagePayload?
 }
 
@@ -58,7 +59,9 @@ public final class ClaudeCodeProvider: UsageProvider, @unchecked Sendable {
             return .success(Self.emptySummary(now: now))
         }
 
-        let sessionTitles = loadHistoryTitles()
+        let historyMetadata = loadHistoryMetadata()
+        let sessionTitles = historyMetadata.titles
+        var sessionWorkingDirs = historyMetadata.workingDirs
         let cal = Calendar.current
         let startToday = cal.startOfDay(for: now)
         let sevenDaysAgo = cal.date(byAdding: .day, value: -6, to: startToday) ?? startToday
@@ -120,6 +123,9 @@ public final class ClaudeCodeProvider: UsageProvider, @unchecked Sendable {
                     }
                     if let sid = entry.sessionId, !sid.isEmpty {
                         resolvedSessionId = sid
+                    }
+                    if let cwd = entry.cwd?.trimmingCharacters(in: .whitespacesAndNewlines), !cwd.isEmpty {
+                        sessionWorkingDirs[resolvedSessionId] = cwd
                     }
                     guard let usage = entry.message?.usage else { continue }
                     let counts = TokenCounts(
@@ -200,7 +206,9 @@ public final class ClaudeCodeProvider: UsageProvider, @unchecked Sendable {
                 title: title,
                 lastModified: sessionLastMod[sid] ?? now,
                 counts: counts,
-                primaryModel: topModel
+                primaryModel: topModel,
+                providerId: .claudeCode,
+                workingDirectory: sessionWorkingDirs[sid]
             )
         }
         .sorted { $0.lastModified > $1.lastModified }
@@ -224,20 +232,26 @@ public final class ClaudeCodeProvider: UsageProvider, @unchecked Sendable {
         ))
     }
 
-    private func loadHistoryTitles() -> [String: String] {
+    private func loadHistoryMetadata() -> (titles: [String: String], workingDirs: [String: String]) {
         let historyURL = rootDirectory.appendingPathComponent("history.jsonl")
-        guard let content = try? String(contentsOf: historyURL, encoding: .utf8) else { return [:] }
+        guard let content = try? String(contentsOf: historyURL, encoding: .utf8) else { return ([:], [:]) }
         let decoder = JSONDecoder()
         var titles: [String: String] = [:]
+        var workingDirs: [String: String] = [:]
         for line in content.split(separator: "\n", omittingEmptySubsequences: true).suffix(500) {
             guard let data = line.data(using: .utf8),
                   let item = try? decoder.decode(ClaudeHistoryLine.self, from: data),
-                  let sid = item.sessionId, !sid.isEmpty,
-                  let display = item.display?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !display.isEmpty else { continue }
-            titles[sid] = String(display.prefix(64))
+                  let sid = item.sessionId, !sid.isEmpty else { continue }
+            if let display = item.display?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !display.isEmpty {
+                titles[sid] = String(display.prefix(64))
+            }
+            if let project = item.project?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !project.isEmpty {
+                workingDirs[sid] = project
+            }
         }
-        return titles
+        return (titles, workingDirs)
     }
 
     private static func sortedModels(_ dict: [String: TokenCounts]) -> [ModelTokenUsage] {
