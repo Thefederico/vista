@@ -67,6 +67,17 @@ public enum SessionLauncher {
         )
     }
 
+    public static func resumeCommand(
+        for session: SessionTokenUsage,
+        fileManager: FileManager = .default
+    ) -> String? {
+        guard let plan = launchPlan(for: session, fileManager: fileManager) else { return nil }
+        if let validDir = plan.workingDirectory {
+            return "cd \(shellQuote(validDir)) && \(plan.command)"
+        }
+        return plan.command
+    }
+
     public static func shellQuote(_ value: String) -> String {
         "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }

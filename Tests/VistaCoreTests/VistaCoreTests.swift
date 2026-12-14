@@ -799,6 +799,60 @@ struct VistaTestRunner {
             )
             expect(SessionLauncher.launchPlan(for: remoteSession, fileManager: fm) == nil, "Remote session cannot launch locally")
             expect(!SessionLauncher.canOpen(remoteSession), "canOpen false for remote session")
+            expect(SessionLauncher.resumeCommand(for: remoteSession, fileManager: fm) == nil, "resumeCommand nil for remote session")
+
+            let noProviderSession = SessionTokenUsage(
+                conversationId: "ses_no_provider",
+                title: "No provider",
+                lastModified: Date(),
+                counts: TokenCounts(input: 10, output: 10, turns: 1),
+                primaryModel: nil,
+                providerId: nil
+            )
+            expect(SessionLauncher.resumeCommand(for: noProviderSession, fileManager: fm) == nil, "resumeCommand nil when providerId missing")
+
+            let blankIdSession = SessionTokenUsage(
+                conversationId: "   ",
+                title: "Blank ID",
+                lastModified: Date(),
+                counts: TokenCounts(input: 10, output: 10, turns: 1),
+                primaryModel: nil,
+                providerId: .claudeCode
+            )
+            expect(SessionLauncher.resumeCommand(for: blankIdSession, fileManager: fm) == nil, "resumeCommand nil for blank conversationId")
+
+            expect(
+                SessionLauncher.resumeCommand(for: claudeSession, fileManager: fm)
+                    == "cd '\(tmpDir.path)' && claude --resume 'cc-abc'\\''123'",
+                "resumeCommand includes cd && command when workingDirectory exists"
+            )
+            expect(
+                SessionLauncher.resumeCommand(for: opencodeSession, fileManager: fm)
+                    == "opencode -s 'ses_oc_42'",
+                "resumeCommand omits cd when workingDirectory does not exist"
+            )
+            expect(
+                SessionLauncher.resumeCommand(for: agySession, fileManager: fm)
+                    == "agy --resume 'agy-uuid-99'",
+                "resumeCommand omits cd when workingDirectory is nil"
+            )
+
+            let specialDir = tmpDir.appendingPathComponent("dir with spaces & 'quotes'", isDirectory: true)
+            try fm.createDirectory(at: specialDir, withIntermediateDirectories: true)
+            let specialSession = SessionTokenUsage(
+                conversationId: "id with $special 'chars'",
+                title: "Special chars",
+                lastModified: Date(),
+                counts: TokenCounts(input: 10, output: 10, turns: 1),
+                primaryModel: "claude-sonnet-4",
+                providerId: .claudeCode,
+                workingDirectory: specialDir.path
+            )
+            expect(
+                SessionLauncher.resumeCommand(for: specialSession, fileManager: fm)
+                    == "cd '\(specialDir.path.replacingOccurrences(of: "'", with: "'\\''"))' && claude --resume 'id with $special '\\''chars'\\'''",
+                "resumeCommand shell-quotes special characters in directory and session ID"
+            )
 
             let scriptURL = try SessionLauncher.createLaunchScript(for: claudePlan!, directory: tmpDir, fileManager: fm)
             expect(scriptURL.pathExtension == "command", "Launch script uses .command extension")
